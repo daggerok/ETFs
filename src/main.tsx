@@ -2977,7 +2977,7 @@ function syncSearchInput(): void {
     el.searchInput.value = query;
   }
   el.searchInput.placeholder = isEtfCatalogTab(state.activeTab)
-    ? 'Search ticker, name, brand, category... or brand:vaneck'
+    ? 'Search ETFs...'
     : `Search ${tabLabel(state.activeTab)}...`;
   updateSearchClearBtn();
 }
