@@ -5996,7 +5996,7 @@ function guideTopics(): GuideTopic[] {
       title: 'Where the data comes from and how fresh it is',
       body: [
         `The hub has no data of its own: it reads the published feed (api/<feed>/index.json and per-fund files) of each brand repository, ${loaded} of ${BRANDS.length} loaded now. A brand that fails gets a warning chip, everything else keeps working.`,
-        `${stamps.length ? `The loaded feeds were generated between ${when(stamps[0])} and ${when(stamps[stamps.length - 1])} (your time). ` : ''}Each brand's data workflow refreshes its feed every workday at 9:37 and 20:17 New York time; a copy kept in this browser (IndexedDB) paints the first view and is checked against the feed on every load.`,
+        `${stamps.length ? `The loaded feeds were generated between ${when(stamps[0])} and ${when(stamps[stamps.length - 1])} (your time). ` : ''}Each brand's data workflow refreshes its feed several times every workday at its own minutes (New York time, listed in that brand's Guide), so the brands sharing a source never all ask it at once; a copy kept in this browser (IndexedDB) paints the first view and is checked against the feed on every load.`,
         'Return As Of is the date a fund\'s returns are calculated as of, As Of the date of its NAV and net assets; Source says whether the returns are the issuer\'s official NAV returns or derived from price history.',
       ],
     },
