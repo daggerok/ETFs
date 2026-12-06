@@ -110,8 +110,8 @@
           <button type="button" id="clear-filters-btn" class="ui-btn is-on" hidden title="Clear every column filter of the shown table">Clear filters</button>
           <button type="button" id="rank-btn" class="dd-trigger ui-narrow" aria-pressed="false" title="Sticky #: number the rows by their rank in the sorted table before the column filters, so filtered rows keep their rank (1, 4, 7...). Off: 1..N of the shown rows"><span class="dd-label">Sticky #:</span><span class="dd-value" id="rank-summary">off</span></button>
           <label id="stale-control" class="ui-btn ui-group" title="Hide funds whose returns are older than the given number of days or have no known as-of date">
-            <input type="checkbox" id="stale-toggle" class="ui-check" />
-            <span class="dd-label">Hide stale &gt;</span>
+            <input type="checkbox" role="switch" id="stale-toggle" class="ui-switch" />
+            <span class="dd-label">Stale &gt;</span>
             <input type="number" id="stale-days" min="1" max="3650" value="45" class="ui-bare" />
             <span class="dd-label">d</span>
           </label>

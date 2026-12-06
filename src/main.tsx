@@ -2118,9 +2118,30 @@ function renderTabs(): void {
   }
 }
 
+// ---- ui-std switch: start (ui-std switch-block.tsx, ported by switch.ts) ----
+// Pattern switch-toggle (.claude/docs/patterns/switch-toggle): the All pill holds a switch (input role="switch" class="ui-switch").
+// Some but not all selected -> mixed: the native indeterminate property puts the knob in the middle; a click turns it on (selects all).
+// role="switch" has no mixed value, so the accessible name carries the count. allSwitchLabel is replaced by an app with its own words (Stocks)
+type AllState = 'on' | 'mixed' | 'off';
+/** The state of a "select all" switch from the number of selected items out of total. */
+function allState(selected: number, total: number): AllState {
+  if (total <= 0 || selected <= 0) return 'off';
+  return selected >= total ? 'on' : 'mixed';
+}
+let allSwitchLabel: (label: string, selected: number, total: number) => string = (label, selected, total) => `${label}, ${selected} of ${total} selected`;
+/** After the pills are drawn: mixed state and accessible name of #select-all-toggle in container (nothing when it has none). */
+function syncAllSwitch(container: any, selected: number, total: number): void {
+  const input = container.querySelector('#select-all-toggle');
+  if (!input) return;
+  const button = container.querySelector('button[data-tab="All"]');
+  const label = String(button ? button.textContent : '').replace(/\s*\(\d[\d,.]*\)\s*$/, '').replace(/\s+/g, ' ').trim();
+  input.indeterminate = allState(selected, total) === 'mixed';
+  input.setAttribute('aria-label', allSwitchLabel(label, selected, total));
+}
+// ---- ui-std switch: end ----
 function renderTabButtons(container: any, tabs: TabInfo[], alwaysShow: boolean): void {
   container.classList.toggle('hidden', !alwaysShow && tabs.length <= 1);
-  // All ETFs pill checkbox: checked iff EVERY non-blacklisted ETF of every brand is selected.
+  // All ETFs pill switch: on iff EVERY non-blacklisted ETF of every brand is selected.
   const everyone = nonBlacklistedIds();
   const allSelected = store !== null && everyone.length > 0 && everyone.every(id => state.selected.has(store ? store.keys[id] : ''));
   container.innerHTML = tabs.map(tab => {
@@ -2130,7 +2151,7 @@ function renderTabButtons(container: any, tabs: TabInfo[], alwaysShow: boolean):
     if (tab.id === 'All') {
       return `
         <div class="ui-chip ${isActive ? activeClasses : inactiveClasses}">
-          <input type="checkbox" id="select-all-toggle" ${allSelected ? 'checked' : ''} class="ui-check" title="Select / Deselect all ETFs of all brands" />
+          <input type="checkbox" role="switch" id="select-all-toggle" ${allSelected ? 'checked' : ''} class="ui-switch" title="Select / Deselect all ETFs of all brands" />
           <button data-tab="All" class="font-medium hover:underline focus:outline-hidden">
             ${escapeHtml(tab.label)} (${tab.count})
           </button>
@@ -2145,6 +2166,7 @@ function renderTabButtons(container: any, tabs: TabInfo[], alwaysShow: boolean):
       </button>
     `;
   }).join('');
+  syncAllSwitch(container, store === null ? 0 : everyone.filter(id => state.selected.has(store ? store.keys[id] : '')).length, everyone.length);
 
   container.querySelectorAll('button[data-tab]').forEach((button: any) => {
     button.addEventListener('click', () => {
@@ -5935,6 +5957,9 @@ function guideTopics(): GuideTopic[] {
   const loaded = brandStatus.filter(status => status === 'ok' || status === 'cached').length;
   const stamps = brandGeneratedAt.filter(Boolean).map(stamp => Date.parse(String(stamp))).filter(ms => Number.isFinite(ms)).sort((a, b) => a - b);
   const when = (ms: number) => new Date(ms).toLocaleString();
+  // the label of the stale control as the page shows it (Stale > since the switch, owner 2026-12-06: the toolbar stays one row at 1500)
+  const staleNode = document.querySelector('#stale-control .dd-label');
+  const stale = staleNode && staleNode.textContent ? staleNode.textContent.replace(/\s*>\s*$/, '').trim() : 'Hide stale';
   const topics: GuideTopic[] = [
     {
       id: 'what',
@@ -5959,11 +5984,13 @@ function guideTopics(): GuideTopic[] {
     },
     {
       id: 'brands',
-      title: 'All ETFs, Brands, Categories and Hide stale',
+      title: `All ETFs, Brands, Categories and ${stale}`,
       body: [
-        'All ETFs shows every fund of the chosen brands except the blacklist; its checkbox selects or deselects all of them.',
+        'All ETFs shows every fund of the chosen brands except the blacklist; ' + ((document.getElementById('select-all-toggle') || document.body).getAttribute('role') === 'switch'
+          ? 'its switch selects or deselects all of them, with the knob in the middle while only some are selected.'
+          : 'its checkbox selects or deselects all of them.'),
         'Brands and Categories are multi-selects with a search, All, Clear, Toggle, Reset and Only on each row. Categories are the issuers\' own groups, so they differ between brands. The choices are remembered in this browser.',
-        'Hide stale > N d hides the funds whose returns are older than N days or have no known date (off by default, 45 days).',
+        `${stale} > N d hides the funds whose returns are older than N days or have no known date (off by default, 45 days).`,
       ],
     },
   ];
