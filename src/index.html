@@ -72,7 +72,7 @@
               <input
                 type="text"
                 id="search-input"
-                placeholder="Search ETFs..." title="Search by ticker, name, brand or category"
+                placeholder="Search ETFs..." aria-label="Search ETFs" aria-describedby="search-help" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
                 disabled
                 class="ui-input w-full pr-8"
               />
@@ -84,6 +84,10 @@
                 aria-label="Clear search filter"
               >✕</button>
               <div id="search-suggest" class="sg-panel ui-pop" role="listbox" aria-label="Filter suggestions" hidden></div>
+              <!-- ui-std search hint: start (search-hint.html, ported by search-hint.ts): the description of the search and its hint panel, filled by the search hint block of main.tsx -->
+              <span id="search-help" class="sr-only"></span>
+              <div id="search-hint" class="sh-panel ui-pop" hidden><div id="search-hint-list" role="listbox" aria-label="Search examples"></div></div>
+              <!-- ui-std search hint: end -->
             </div>
           </div>
 
