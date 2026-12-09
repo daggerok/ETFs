@@ -123,9 +123,11 @@ bun build --target=bun src/main.tsx --outfile=/dev/null
 git diff --check
 ```
 
-The hub has no updater, tests, data files or data workflow (its only workflow publishes the Pages site); the data is updated in the sibling repositories.
+The hub has no updater, data files or data workflow (its only workflow publishes the Pages site); the data is updated in the sibling repositories.
 
 The brand list is also published as `brands.json` next to the page (`repo`, `brand`, `slug`, `issuerLabel`, `issuerUrl` per brand, the same order as the hub). The Stocks screener reads it from https://daggerok.github.io/ETFs/brands.json to load the 29 ETF feeds, so a new brand reaches Stocks with the next hub deploy. `src/brands.json` must stay equal to the `BRANDS` list in `src/main.tsx`; `bun test` checks it
+
+Every build also writes a symbol -> brand index of the price feeds, `dist/api/feeds/index.json`, published at https://daggerok.github.io/ETFs/api/feeds/index.json (`scripts/feed-index.ts`, run by `postbuild`; also `bun run feed-index` after a build). It reads `ranges.json` and `candles.json` of every brand from its Pages and lists, per symbol, the brands whose files carry it, plus `brands` (repo -> feed slug), `asOf` (the build time) and `missing` (brands with a file that could not be read). The accounts viewer reads it to fetch only the brand files of the symbols it holds. The index is as fresh as the last hub deploy (push to `main` or a manual run of `github-pages.yml`); when no brand file can be read no index is written and readers fall back to every brand. Format: the Index section of the price-ranges-feed pattern
 
 ## Brands table
 
