@@ -4,7 +4,7 @@
   "description": "ETFs",
   "source": "src/index.html",
   "scripts": {
-    "clean": "rimraf -rf dist",
+    "clean": "rm -rf dist",
     "ncp": "mkdir -p dist && ncp src/brands.json dist/brands.json && ncp node_modules/stocks/src/core/screener/presets dist/presets && ncp node_modules/stocks/src/core/scoring/config.json dist/scoring.json && ncp node_modules/stocks/src/core/screener/etf-classes.json dist/etf-classes.json && ncp node_modules/stocks/src/core/screener/qdi.json dist/qdi.json",
     "build-github-pages": "npm run build -- --public-url=/ETFs/",
     "preserve": "npm run ncp",
@@ -12,19 +12,12 @@
     "prebuild": "npm run clean",
     "build": "parcel build --no-cache --no-source-maps --dist-dir ./dist",
     "postbuild": "npm run ncp && npm run feed-index",
-    "feed-index": "bun scripts/feed-index.ts",
-    "start": "pm2 start 'npm run serve' --name app",
-    "restart": "pm2 restart app",
-    "ps": "pm2 ps",
-    "logs": "pm2 logs",
-    "stop": "pm2 kill"
+    "feed-index": "bun scripts/feed-index.ts"
   },
   "keywords": [
     "tailwind",
     "parcel",
-    "rimraf",
     "html",
-    "pm2",
     "css",
     "ncp",
     "bun"
@@ -41,8 +34,6 @@
     "@types/node": "26.6.11",
     "ncp": "2.0.0",
     "parcel": "2.16.4",
-    "pm2": "7.1.2",
-    "rimraf": "6.1.4",
     "tailwindcss": "4.3.5"
   },
   "postcss": {
