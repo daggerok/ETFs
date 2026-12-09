@@ -1,15 +1,18 @@
+/// <reference types="node" />
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildFeedIndex, feedSymbols, indexText } from './feed-index';
 
-const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
-const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
+const html = readFileSync(join(__dirname, '..', 'src', 'index.html'), 'utf8');
+const main = readFileSync(join(__dirname, '..', 'src', 'main.tsx'), 'utf8');
 
 // main.tsx reads its elements with byId('...') and throws at start when one is missing, so a moved or renamed element
 // in index.html breaks the whole page. Only that contract is tested here: the hub updates no data.
 describe('hub page', () => {
   test('every element main.tsx reads by id exists in index.html', () => {
-    const wanted = [...new Set([...main.matchAll(/\bbyId\('([^']+)'\)/g)].map((m) => m[1]))];
+    const wanted = Array.from(new Set(Array.from(main.matchAll(/\bbyId\('([^']+)'\)/g)).map((m) => m[1])));
     expect(wanted.length).toBeGreaterThan(10);
     const missing = wanted.filter((id) => !html.includes(`id="${id}"`));
     expect(missing).toEqual([]);
@@ -70,5 +73,34 @@ describe('brands.json', () => {
     const brands: unknown = start > 0 && end > start ? new Function(`return ${main.slice(start + 'const BRANDS: Brand[] = '.length, end + 1)};`)() : null;
     expect(Array.isArray(brands) && brands.length === 29).toBe(true);
     expect(published).toEqual(brands);
+  });
+});
+
+// dist/api/feeds/index.json (scripts/feed-index.ts, run after the build): the accounts viewer reads it to fetch only the brand
+// feeds that hold its symbols, and reads a brand listed in `missing` whatever it holds. Made-up symbols and brands
+describe('feed index', () => {
+  const brands = [{ repo: 'Alpha', slug: 'alpha' }, { repo: 'Beta', slug: 'beta' }, { repo: 'Gamma', slug: 'gamma' }];
+
+  test('maps each symbol to the brands that publish it, lists a brand with a failed file as missing', () => {
+    const index = buildFeedIndex(brands, {
+      Alpha: { 'ranges.json': ['ZZZB', 'AAAA'], 'candles.json': ['AAAA', 'ZZZB', 'CCCC'] },
+      Beta: { 'ranges.json': ['AAAA'], 'candles.json': null },
+      Gamma: { 'ranges.json': [], 'candles.json': [] },
+    }, '2026-12-08T20:00:00Z');
+    expect(index).not.toBeNull();
+    expect(index!.sources).toEqual({ AAAA: ['Alpha', 'Beta'], CCCC: ['Alpha'], ZZZB: ['Alpha'] });
+    expect(Object.keys(index!.sources)).toEqual(['AAAA', 'CCCC', 'ZZZB']);
+    expect(index!.missing).toEqual(['Beta']);
+    expect(index!.brands).toEqual({ Alpha: 'alpha', Beta: 'beta', Gamma: 'gamma' });
+    expect(index!.counts).toEqual({ symbols: 3, brands: 3 });
+    expect(JSON.parse(indexText(index!))).toEqual(index);
+    expect(indexText(index!).split('\n')).toContain('"AAAA": ["Alpha","Beta"],');
+  });
+
+  test('no index when no file of any brand was read; a foreign shape reads as a failed file', () => {
+    expect(buildFeedIndex(brands, {}, '2026-12-08T20:00:00Z')).toBeNull();
+    expect(feedSymbols({ ranges: { AAAA: {}, 'BAD KEY': {} } }, 'ranges')).toEqual(['AAAA']);
+    expect(feedSymbols({ ranges: [] }, 'ranges')).toBeNull();
+    expect(feedSymbols('<html>', 'candles')).toBeNull();
   });
 });
