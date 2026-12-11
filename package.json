@@ -26,7 +26,7 @@
   "author": "Maksim Kostromin / GitHub: daggerok",
   "license": "MIT",
   "dependencies": {
-    "stocks": "github:daggerok/Stocks#209df35a12d05e13be824b99defaa1a1f040b32f"
+    "stocks": "github:daggerok/Stocks#d034fcb12f4d6232ee02bc11c9c0543bb4b6e706"
   },
   "devDependencies": {
     "@parcel/transformer-sass": "2.16.4",
