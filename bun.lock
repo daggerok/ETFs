@@ -4,7 +4,7 @@
   "workspaces": {
     "": {
       "dependencies": {
-        "stocks": "github:daggerok/Stocks#5498479175dc317f5f1fa1d8cff538615b3d3751",
+        "stocks": "github:daggerok/Stocks#209df35a12d05e13be824b99defaa1a1f040b32f",
       },
       "devDependencies": {
         "@parcel/transformer-sass": "2.16.4",
@@ -408,7 +408,7 @@
 
     "source-map-js": ["source-map-js@1.2.2", "", {}, "sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw=="],
 
-    "stocks": ["stocks@github:daggerok/Stocks#5498479", {}, "daggerok-Stocks-5498479", "sha512-Cn3fn9844lAm3c8bCpjP6bPKB5q38kzEez2gGOz7GNCqjoLhWFlmrTUejcQ1u3Fs48qiE/S3w5D3kRjzaakl5A=="],
+    "stocks": ["stocks@github:daggerok/Stocks#209df35", {}, "daggerok-Stocks-209df35", "sha512-dNvr4UrCBasZkOMsBHyFlDFIzOOEmeJAGgeGMmQF8/9YdOckPPxOfAW6S76h9++kQgEKEaBeB0kC/f/LZZylCg=="],
 
     "supports-color": ["supports-color@7.2.0", "", { "dependencies": { "has-flag": "^4.0.0" } }, "sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw=="],
 

@@ -19,6 +19,7 @@
 import { createScreenerUi, screenerStorageKeys } from 'stocks/src/core/screener-ui';
 import { createI18n, pick as pickText } from 'stocks/src/core/i18n';
 import { createUniverse, etfClasses, EtfClasses, etfRow, Preset, ScreenerRow, Universe } from 'stocks/src/core/screener';
+import { etfMetrics as criteriaMetrics, scoreFund, type EtfMaps } from './etf-criteria';
 import { computeScoring, ScoringConfig, ScoringResult, validateScoringConfig, whyText, withScoreMetrics } from 'stocks/src/core/scoring';
 
 // =========================================================================
@@ -5485,12 +5486,15 @@ function bindEvents(): void {
 const SCORING_URL = './scoring.json';
 // ETF classes of the Stocks core (benchmark plan 5 and 6): geared, index family, sector or theme, qualified dividends; copied to dist at build
 const ETF_CLASSES_URL = './etf-classes.json';
+const ETF_METHOD_URL = './etf-method.json';
+const ETF_TAX_URL = './etf-tax.json';
 const QDI_URL = './qdi.json';
 const SCORE_NUM_KEYS = ['scoreEntry', 'scoreDividend', 'statusScore'];
 // English only: the hub has no language switch, and the Stocks locale key is shared on daggerok.github.io
 const hubI18n = createI18n({ storage: null });
 
 let scoringConfig: ScoringConfig | null = null; // node_modules/stocks/src/core/scoring/config.json as dist/scoring.json
+let etfMaps: EtfMaps = { method: {}, tax: {} }; // etf-method.json and etf-tax.json: only `verified` entries score (src/etf-criteria.ts)
 let classes: EtfClasses | null = null; // etf-classes.json and qdi.json compiled once; null until loaded (rows then have no classes)
 let scored: { version: number; universe: Universe; rows: ScreenerRow[]; result: ScoringResult | null } | null = null;
 let whyCache: { version: number; texts: string[] } | null = null;
@@ -5505,7 +5509,11 @@ function scoredUniverse(): Universe | null {
   const s = store;
   if (!s) return null;
   if (scored && scored.version === s.version) return scored.universe;
-  const rows = s.raw.map((raw: any) => etfRow(raw, null, classes));
+  const rows = s.raw.map((raw: any) => {
+    const row = etfRow(raw, null, classes);
+    Object.assign(row.metrics, criteriaMetrics(scoreFund(raw, classes, etfMaps))); // the buy criteria of the ETF (Stocks core scoreEtf)
+    return row;
+  });
   let result: ScoringResult | null = null;
   let universe: Universe | null = null;
   const config = scoringConfig;
@@ -5637,11 +5645,13 @@ function marketStateHtml(): string {
   return parts.length ? `<span title="${escapeHtml(hubI18n.t('market.tip'))}">${parts.join(' · ')}</span>` : '';
 }
 
-/** etf-classes.json and qdi.json next to the page; without them the rows have no classes (the chips on them show no matches) */
+/** etf-classes.json, qdi.json and the ETF method and tax maps next to the page; without them the rows have no classes (the chips on them show no matches) */
 async function loadEtfClasses(): Promise<void> {
   try {
     const [file, qdi] = await Promise.all([fetchJson(ETF_CLASSES_URL), fetchJson(QDI_URL).catch(() => null)]);
     classes = etfClasses(file, qdi);
+    const [method, tax] = await Promise.all([fetchJson(ETF_METHOD_URL), fetchJson(ETF_TAX_URL)]);
+    etfMaps = { method, tax };
   } catch (error) {
     console.warn(`ETF classes unavailable: ${error instanceof Error ? error.message : String(error)}`);
   }

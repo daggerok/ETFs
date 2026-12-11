@@ -129,6 +129,8 @@ The brand list is also published as `brands.json` next to the page (`repo`, `bra
 
 Every build also writes a symbol -> brand index of the price feeds, `dist/api/feeds/index.json`, published at https://daggerok.github.io/ETFs/api/feeds/index.json (`scripts/feed-index.ts`, run by `postbuild`; also `bun run feed-index` after a build). It reads `ranges.json` and `candles.json` of every brand from its Pages and lists, per symbol, the brands whose files carry it, plus `brands` (repo -> feed slug), `asOf` (the build time) and `missing` (brands with a file that could not be read). The accounts viewer reads it to fetch only the brand files of the symbols it holds. The index is as fresh as the last hub deploy (push to `main` or a manual run of `github-pages.yml`); when no brand file can be read no index is written and readers fall back to every brand. Format: the Index section of the price-ranges-feed pattern
 
+Every build also writes the ETF buy criteria of every fund of the brand feeds, `dist/api/criteria/etfs.json`, published at https://daggerok.github.io/ETFs/api/criteria/etfs.json (`scripts/criteria-etfs.ts`, run by `postbuild`; rows built by `src/etf-criteria.ts` over `scoreEtf` of the pinned Stocks core). One row per ticker (the first brand wins), the integer of every criterion, group sums, stops and the `defs` with icons and texts; a map entry of method class or tax form scores only when its status is `verified`. The file stays under 1 MB (`ETF_CRITERIA_MAX_BYTES`), a larger one fails the build
+
 ## Brands table
 
 | Brand | Where to get the data |
