@@ -4,6 +4,8 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFeedIndex, feedSymbols, indexText } from './feed-index';
+import { collectFunds, parseBrandFeed } from './criteria-etfs';
+import { buildEtfCriteria, etfCriteriaText } from '../src/etf-criteria';
 
 const html = readFileSync(join(__dirname, '..', 'src', 'index.html'), 'utf8');
 const main = readFileSync(join(__dirname, '..', 'src', 'main.tsx'), 'utf8');
@@ -102,5 +104,26 @@ describe('feed index', () => {
     expect(feedSymbols({ ranges: { AAAA: {}, 'BAD KEY': {} } }, 'ranges')).toEqual(['AAAA']);
     expect(feedSymbols({ ranges: [] }, 'ranges')).toBeNull();
     expect(feedSymbols('<html>', 'candles')).toBeNull();
+  });
+});
+
+// accounts reads dist/api/criteria/etfs.json by `fields`: a row of another width or a ticker twice would empty or shift its ETF columns.
+// The made-up funds (DEMO, 1111) sit in two brand indexes, 1111 in both, so the first brand wins and every ticker is listed once.
+describe('etf criteria file', () => {
+  const feeds = {
+    Alpha: parseBrandFeed({ generatedAt: '2026-12-01T00:00:00Z', funds: [{ ticker: 'DEMO', name: 'Demo Fund', category: 'Large Blend', terValue: 0.1, metrics: { cagr5y: 10 } }, { ticker: '1111', name: 'Demo Two', metrics: {} }] }),
+    Beta: parseBrandFeed({ generatedAt: '2026-12-02T00:00:00Z', funds: [{ ticker: '1111', name: 'Demo Two Again', metrics: {} }, { ticker: 'DEMO3', name: 'Demo Three', metrics: { dividendYield: 7 } }] }),
+  };
+  const brands = [{ repo: 'Alpha', slug: 'alpha' }, { repo: 'Beta', slug: 'beta' }];
+
+  test('rows list every ticker once, fields and row lengths are equal, the budget is enforced', () => {
+    const { funds, feedAt } = collectFunds(brands, feeds);
+    expect(feedAt).toBe('2026-12-02T00:00:00Z');
+    const snap = buildEtfCriteria(funds, null, { method: {}, tax: {} }, feedAt);
+    expect(snap.rows.map((r) => r[0])).toEqual(['DEMO', '1111', 'DEMO3']);
+    expect(snap.rows.every((r) => r.length === snap.fields.length)).toBe(true);
+    expect(snap.rows[1]![snap.fields.indexOf('brand')]).toBe('Alpha');
+    expect(snap.defs.length).toBeGreaterThan(0);
+    expect(JSON.parse(etfCriteriaText(snap)).rows.length).toBe(3);
   });
 });
