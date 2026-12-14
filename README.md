@@ -2,6 +2,21 @@
 
 One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and compare funds of every brand at once, pick funds into a Watchlist and see which holdings repeat across them. Live: <https://daggerok.github.io/ETFs/>
 
+<!-- toc -->
+<a id="toc"></a>
+
+**Оглавление**
+
+- [How to use](#how-to-use)
+- [Features](#features)
+- [Возможности](#vozmozhnosti)
+- [Getting started](#getting-started)
+- [Developer notes](#developer-notes)
+- [Brands](#brands)
+- [License](#license)
+<!-- /toc -->
+
+<a id="how-to-use"></a>
 ## How to use
 
 1. Search or filter the catalog, or choose chips in the screener panel to keep only the funds you care about
@@ -10,6 +25,9 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 4. Open a fund row for its Overview, Holdings, History and Distributions
 5. Copy tickers or export the shown rows from the `☰ Actions` menu. The 📖 button opens the Guide with every column explained
 
+[к оглавлению](#toc)
+
+<a id="features"></a>
 ## Features
 
 **Catalog**
@@ -54,8 +72,11 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - In-app Guide with a reference of every column
 
 **For other apps**
-- `brands.json`, the symbol -> brand feed index and the ETF buy criteria are published with the site, see [Published files](docs/published-files.md)
+- `brands.json`, the symbol -> brand feed index and the ETF buy criteria are published with the site, see Published files in the developer section
 
+[к оглавлению](#toc)
+
+<a id="vozmozhnosti"></a>
 ## Возможности
 
 **Каталог**
@@ -100,9 +121,12 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Встроенный Guide со справкой по каждой колонке
 
 **Для других приложений**
-- Вместе с сайтом публикуются `brands.json`, индекс символ -> бренд и критерии покупки ETF, см. [Published files](docs/published-files.md)
+- Вместе с сайтом публикуются `brands.json`, индекс символ -> бренд и критерии покупки ETF, см. Published files в разделе для разработчиков
 
-## Quick start
+[к оглавлению](#toc)
+
+<a id="getting-started"></a>
+## Getting started
 
 ```bash
 bunx degit daggerok/ETFs#main ./etfs && cd etfs
@@ -110,31 +134,27 @@ bun install
 bun run serve      # dev server, http://localhost:1234
 ```
 
-`bun run build` writes the static site to `dist`, `bun run build-github-pages` does the same for the `/ETFs/` public URL. The degit copy has only the hub files, so data comes from the sibling apps' GitHub Pages feeds. For fully local data clone the hub and run `./scripts/install.sh --depth 1` to clone the 29 sibling repos next to the code
+`bun run build` writes the static site to `dist`, `bun run build-github-pages` does the same for the `/ETFs/` public URL. Tests: `bun test`. The hub has no updater and no data files, its one workflow publishes the Pages site from `main`
 
-Before a publish:
+Before a publish: `bun install --frozen-lockfile`, `bun run build`, `bun build --target=bun src/main.tsx --outfile=/dev/null`, `git diff --check`
 
-```bash
-bun install --frozen-lockfile
-bun run build
-bun build --target=bun src/main.tsx --outfile=/dev/null
-git diff --check
-```
+[к оглавлению](#toc)
 
-The hub has no updater and no data files, its one workflow publishes the Pages site from `main`. Tests: `bun test`
+<a id="developer-notes"></a>
+## Developer notes
 
-## More docs
+- Data sources: each brand repo publishes `api/<slug>/index.json` plus per-fund `meta.json`, `holdings` and `history` pages, the hub only reads them. On `github.io` the base is `https://daggerok.github.io/<Repo>/api/<slug>/`, elsewhere `./<Repo>/api/<slug>/` (the sibling folder) with a fallback to the published feed. `?api=remote` forces the published feed, `?api=local` the sibling folder with no fallback. The feeds come from issuer pages, SEC EDGAR and Yahoo Finance, the per-brand sources are in each brand repo
+- Local data: `./scripts/install.sh --depth 1` clones the 29 sibling repos next to the code (`-s` for SSH, `-p N` parallel clones), `./scripts/update.sh` fast-forwards them, `./scripts/update-data.sh` runs each updater and pushes the data, `./scripts/clean.sh` removes the clones (`-n` is a dry run)
+- Returns come from different sources and dates: compare funds with the Source badge and Return As Of in view. Unavailable data is a dash and sorts last, never `0`. Expense shows the net ratio, gross in the tooltip
+- Scores and the screener panel come from the Stocks app: `package.json` pins `"stocks": "github:daggerok/Stocks#<commit>"`, nothing is copied. To bump it run `bun add "stocks@github:daggerok/Stocks#<commit>"`, then `bun install --frozen-lockfile` and `bun run build`
+- Published files: `brands.json` (the brand list, must equal `BRANDS` in `src/main.tsx`, read by the Stocks screener), `api/feeds/index.json` (symbol -> brand index, `scripts/feed-index.ts`) and `api/criteria/etfs.json` (ETF buy criteria, `scripts/criteria-etfs.ts`) are written by `postbuild` and published with the site
 
-- [Scripts](docs/scripts.md): install, update, update-data and clean of the sibling repos
-- [Data sources](docs/data-sources.md): where each brand's feed is read from and how the page loads it
-- [ETF screener](docs/screener.md): presets, chip pickers, scores and the Stocks dependency
-- [Column types and filters](docs/tables-and-filters.md): filter syntax, `Sticky #`, `Columns`, `Actions` and `Clear`
-- [Metrics and caveats](docs/metrics-and-caveats.md): where returns come from, exports, the Source badge
-- [Published files](docs/published-files.md): `brands.json`, the feed index and the buy criteria
+[к оглавлению](#toc)
 
-## Brands table
+<a id="brands"></a>
+## Brands
 
-| Brand | Where to get the data |
+| Brand | Data source and app |
 | --- | --- |
 | **AAM** | [aamlive.com](https://www.aamlive.com/ETF) \| [AAM](https://daggerok.github.io/AAM/) |
 | **abrdn (Aberdeen)** | [aberdeeninvestments.com](https://www.aberdeeninvestments.com/en-us/investor/funds/etfs) \| [aberdeen](https://daggerok.github.io/aberdeen/) |
@@ -166,42 +186,13 @@ The hub has no updater and no data files, its one workflow publishes the Pages s
 | **WisdomTree** | [wisdomtree.com](https://www.wisdomtree.com/investments) \| [WisdomTree](https://daggerok.github.io/WisdomTree/) |
 | **Xtrackers** | [etf.dws.com](https://etf.dws.com/en-us/etf-products/) \| [Xtrackers](https://daggerok.github.io/Xtrackers/) |
 
-## Sibling applications
+[к оглавлению](#toc)
 
-| Application | Data provider | Repository |
-| --- | --- | --- |
-| AAM | Official AAM catalog/detail HTML + full holdings XLS + SEC N-PORT holdings fallback + Yahoo market history/dividends | [AAM](https://github.com/daggerok/AAM) |
-| abrdn (Aberdeen) | Official Aberdeen gateway + SEC N-PORT holdings fallback + Yahoo history/dividends | [aberdeen](https://github.com/daggerok/aberdeen) |
-| Amplify | Amplify ETFs Firestore data feed + SEC EDGAR N-PORT-P holdings fallback + Yahoo Finance history/dividends | [Amplify](https://github.com/daggerok/Amplify) |
-| ARK Invest | ark-funds.com fund pages + overview/NAV-history/performance JSON + official daily holdings CSV + SEC EDGAR N-PORT-P holdings fallback + Yahoo Finance distributions/history fallback | [ARK](https://github.com/daggerok/ARK) |
-| Capital Group | Official Capital Group fund data + SEC N-PORT holdings fallback + Yahoo history fallback | [Capital-Group](https://github.com/daggerok/Capital-Group) |
-| Fidelity | SEC EDGAR N-PORT-P + Yahoo Finance | [Fidelity](https://github.com/daggerok/Fidelity) |
-| First Trust | ftportfolios.com official ETF list + fund summary, holdings, distribution and price-history export pages + SEC EDGAR N-PORT-P holdings fallback + Yahoo Finance history fallback | [First-Trust](https://github.com/daggerok/First-Trust) |
-| Franklin Templeton | franklintempleton.com ETF listings + product pages + SEC EDGAR N-PORT-P | [Franklin](https://github.com/daggerok/Franklin) |
-| Global X | globalxetfs.com Next.js catalog and fund pages + dated full-holdings CSV | [Global-X](https://github.com/daggerok/Global-X) |
-| Goldman Sachs | am.gs.com fund data API (catalog, fund details, daily full holdings) + SEC EDGAR N-PORT-P holdings fallback | [Goldman-Sachs](https://github.com/daggerok/Goldman-Sachs) |
-| Invesco | invesco.com fund pages and sitemap + official Invesco fund API (monthly returns, NAV, AUM, yields, daily holdings, expense ratio) + SEC EDGAR N-PORT-P holdings fallback + Yahoo Finance history/dividends | [Invesco](https://github.com/daggerok/Invesco) |
-| iShares | iShares (BlackRock) product workbooks | [iShares](https://github.com/daggerok/iShares) |
-| JPMorgan | am.jpmorgan.com fund explorer + product-data JSON | [JPMorgan](https://github.com/daggerok/JPMorgan) |
-| NEOS | neosfunds.com lineup table + official fund pages + daily holdings CSV | [Neos](https://github.com/daggerok/Neos) |
-| Northern Trust | etfs.ntam.northerntrust.com funds list + per-fund CSV/JSON downloads | [Northern-Trust](https://github.com/daggerok/Northern-Trust) |
-| Pacer ETFs | paceretfs.com product catalog and fund pages (Cloudflare WAF; r.jina.ai proxy fallback) + SEC EDGAR N-PORT-P (Pacer Funds Trust) + Yahoo Finance history/dividends | [Pacer](https://github.com/daggerok/Pacer) |
-| Parametric | eatonvance.com ETF catalog and Parametric product pages + SEC EDGAR N-PORT-P holdings + Yahoo Finance history/dividends | [Parametric](https://github.com/daggerok/Parametric) |
-| ProShares | proshares.com ETF finder + fund pages + official data host | [ProShares](https://github.com/daggerok/ProShares) |
-| Schwab | schwabassetmanagement.com product pages + CSV exports | [Schwab](https://github.com/daggerok/Schwab) |
-| SP Funds | sp-funds.com homepage catalog, fund pages and daily holdings CSV + SEC EDGAR N-PORT-P holdings fallback + Yahoo Finance history/dividends | [SP-Funds](https://github.com/daggerok/SP-Funds) |
-| SPDR | SSGA / State Street public feeds | [SPDR](https://github.com/daggerok/SPDR) |
-| Sprott ETFs | sprottetfs.com fund pages + SEC EDGAR N-PORT-P (Sprott Funds Trust) + Yahoo Finance history/dividends | [Sprott](https://github.com/daggerok/Sprott) |
-| Tema ETFs | Tema official fund pages + dated daily holdings CSV; SEC EDGAR N-PORT-P holdings fallback only + Yahoo Finance price/history/dividend fallback | [Tema](https://github.com/daggerok/Tema) |
-| Themes ETFs | themesetfs.com catalog + daily holdings CSV + Yahoo Finance history/dividends + SEC N-PORT-P holdings fallback | [Themes](https://github.com/daggerok/Themes) |
-| VanEck | vaneck.com ETF finder + product pages | [VanEck](https://github.com/daggerok/VanEck) |
-| Vanguard | Vanguard product pages + SEC EDGAR N-PORT-P | [Vanguard](https://github.com/daggerok/Vanguard) |
-| VictoryShares | VCM VictoryShares catalog and product JSON + SEC EDGAR N-PORT-P holdings fallback + Yahoo Finance adjusted-market-price history | [VictoryShares](https://github.com/daggerok/VictoryShares) |
-| WisdomTree | WisdomTree product table + SEC EDGAR N-PORT-P + Yahoo Finance | [WisdomTree](https://github.com/daggerok/WisdomTree) |
-| Xtrackers | Official DWS catalog/US sitemap + PDP/XLSX + SEC N-PORT-P holdings fallback + Yahoo Finance daily prices/history/dividends | [Xtrackers](https://github.com/daggerok/Xtrackers) |
-
+<a id="license"></a>
 ## License
 
 [MIT - same as all sibling ETF repositories.](./LICENSE)
 
 ETFs is an independent, unofficial tool; it is not affiliated with, endorsed by, or sponsored by any ETF issuer. It only combines the public static feeds of the sibling repositories, which are generated from the issuers' public pages and downloads, public SEC EDGAR filings and Yahoo Finance. Fund names, tickers and brand names are trademarks of their respective owners. Nothing here is investment advice
+
+[к оглавлению](#toc)
