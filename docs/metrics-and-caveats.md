@@ -1,0 +1,12 @@
+# Metrics and caveats
+
+Returns come from different sources and different dates: an issuer's official NAV table, a month-end or quarter-end series, or an estimate derived from Yahoo Finance prices. Compare funds with the source badge and the Return As Of column in view, and use the stale toggle to drop old figures. Unavailable data is never published as zero: it is a dash in the table and sorts last.
+
+The hub shows exactly what each brand feed publishes under the shared `metrics` contract (`ytd`, `tr1y`, `tr3y`, `tr5y`, `tr10y`, `cagr3y`, `cagr5y`, `cagr10y`, `siAnn`, `dividendYield`, `secYield`, `returnsBasis`, `performanceAsOf`), so it is only as fresh as the latest run of each brand's updater. Selecting more than 150 funds at once asks for confirmation, because holdings of every selected fund are loaded (several requests each).
+
+Expense ratio: the Expense column shows the NET ratio (`terValue`, after waivers) and the tooltip shows the GROSS ratio (`terGrossValue`) when a brand publishes it; the CSV carries both. A fund whose feed row has `dataFile: null` (no per-fund files) only gets the Overview tab. Holdings of a fund count as loaded only when every page arrived: a failed request marks that fund as failed (the Watchlist count shows `N+`) and selecting it again retries; meta.json and page requests time out after 30 s. A holding without a published weight stays a dash in the Watchlist, never `0.000%`.
+
+Exports (CSV and TXT) contain exactly the rows the table shows, in the same filter and sort, with a header row and the `#` column first (the sticky rank when `Sticky #` is on); the CSV is UTF-8 with a BOM, quotes CR/LF, commas and quotes, and prefixes text cells that start with `=`, `+`, `-` or `@` with an apostrophe. When the data is incomplete (a holdings or history sheet with unloaded pages, a Watchlist still loading) the export asks for confirmation first. Copy Tickers copies exchange tickers only (Watchlist rows keyed by CUSIP, ISIN or name are skipped) and the shown fund's ticker on detail tabs.
+
+The Source badge reads `metrics.returnsBasis`: `NAV` when it starts with `official` and names no gap filling, `mixed` when official figures have gaps filled from Yahoo or estimates, `derived` for everything else that is not official, `n/a` when none. Wording that negates a source (`no Yahoo or market-price estimates`, `not derived from Yahoo`) and exact math on official figures (`derived from the published annualized values`) stay `NAV`.
+
