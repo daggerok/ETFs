@@ -15,7 +15,7 @@
  */
 
 // The ETF screener (owner 2026-11-16: "on etfs only etfs"): panel, engine, presets and scoring come from the Stocks core as a git
-// dependency (package.json "stocks": "github:daggerok/Stocks#<commit>"), never copied; README "ETF screener" says how to bump the pin
+// dependency (package.json "stocks": "github:daggerok/Stocks#<commit>"), never copied; docs/screener.md says how to bump the pin
 import { createScreenerUi, screenerStorageKeys } from 'stocks/src/core/screener-ui';
 import { createI18n, pick as pickText } from 'stocks/src/core/i18n';
 import { createUniverse, etfClasses, EtfClasses, etfRow, Preset, ScreenerRow, Universe } from 'stocks/src/core/screener';
