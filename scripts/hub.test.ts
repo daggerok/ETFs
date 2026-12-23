@@ -65,6 +65,60 @@ describe('distributions sheet', () => {
   });
 });
 
+// The Watchlist shows one row per security across brands, which print names and identifiers differently. securityKeys()
+// is cut out of main.tsx like sheetRows() above. All rows here are made-up lists around public index names.
+describe('watchlist securities', () => {
+  const start = main.indexOf('const MISSING_TOKENS');
+  const end = main.indexOf('/** Copy Tickers of the Watchlist');
+  const source = start > 0 && end > start ? new Bun.Transpiler({ loader: 'ts' }).transformSync(main.slice(start, end)) : '';
+  const securityKeys: (rows: Array<Record<string, string>>) => Array<{ key: string }> = source
+    ? new Function(`${source}; return securityKeys;`)()
+    : () => { throw new Error('securityKeys() not found in src/main.tsx'); };
+  const row = (Ticker: string, Name: string, CUSIP = '') => ({ Ticker, Name, CUSIP });
+  const keys = (...rows: Array<Record<string, string>>) => securityKeys(rows).map((found) => found.key);
+  const rowsOf = (...rows: Array<Record<string, string>>) => new Set(keys(...rows)).size;
+
+  test('a row without identifiers joins the identified security under another spelling of the name', () => {
+    expect(rowsOf(row('GOOGL', 'Alphabet Inc', '02079K305'), row('GOOGL', 'ALPHABET CLASS A'))).toBe(1);
+    expect(rowsOf(row('AMP', 'Ameriprise Financial Inc', '03076C106'), row('AMP', 'AMERIPRISE FINANCE INC'))).toBe(1);
+    expect(rowsOf(row('SAP', 'SAP SE', '803054204'), row('SAP', 'SAP ADR REPRESENTING'))).toBe(1);
+    expect(rowsOf(row('ITW', 'Illinois Tool Works Inc', '452308109'), row('ITW', 'ILLINOIS TOOL INC'))).toBe(1);
+    expect(rowsOf(row('KIM', 'Kimco Realty Corp/MD', '49446R109'), row('KIM', 'KIMCO REALTY REIT CORP'))).toBe(1);
+  });
+
+  test('two share classes and two companies of one ticker stay apart', () => {
+    expect(rowsOf(row('GOOGL', 'Alphabet Inc', '02079K305'), row('GOOG', 'Alphabet Inc', '02079K107'), row('GOOG', 'ALPHABET CLASS C'))).toBe(2);
+    expect(rowsOf(row('SOC', 'Sable Offshore Corp', '78574H104'), row('SOC', 'SRAX INC'))).toBe(2);
+  });
+
+  test('a mislabelled row neither joins the other class nor keeps its rows apart', () => {
+    const many = (count: number, ticker: string, cusip: string) => Array.from({ length: count }, () => row(ticker, 'Alphabet Inc', cusip));
+    const found = keys(...many(12, 'GOOGL', '02079K305'), ...many(5, 'GOOG', '02079K107'), row('GOOGL', 'Alphabet Inc', '02079K107'), row('GOOGL', 'ALPHABET CLASS A'));
+    expect(found[found.length - 1]).toBe(found[0]);
+    expect(found[12]).not.toBe(found[0]);
+  });
+
+  test('preferred, unit and note rows do not join the common stock', () => {
+    const common = row('NEE', 'NextEra Energy Inc', '65339F101');
+    for (const name of ['NEXTERA ENERGY UNITS', 'NEXTERA ENERGY NON-CUMULATIVE PREF', 'NEXTERA ENERGY DEPOSITARY SHARES', 'NEXTERA ENERGY CAPITAL TRUST I', 'NEXTERA ENERGY .625% SENIOR']) {
+      expect(rowsOf(common, row('NEE', name))).toBe(2);
+    }
+    expect(rowsOf(row('EPD', 'Enterprise Products Partners LP', '293792107'), row('EPD', 'ENTERPRISE PRODUCTS PARTNERS UNITS'))).toBe(1);
+  });
+
+  test('contracts of other currencies or dates stay apart', () => {
+    const forward = row('USD', 'USD/CHF FWD 20261216', '02079K305');
+    expect(rowsOf(forward, row('USD', 'USD/SGD FWD 20261216'))).toBe(2);
+    expect(rowsOf(forward, row('USD', 'USD/CHF FWD 20261201'))).toBe(2);
+  });
+
+  test('rows with neither ticker nor identifier match by the printed name, class letter and REIT included', () => {
+    expect(rowsOf(row('', 'VOLVO CLASS A'), row('', 'VOLVO CLASS B'))).toBe(2);
+    expect(rowsOf(row('', 'HULIC REIT'), row('', 'HULIC'))).toBe(2);
+    expect(rowsOf(row('', 'HULIC INC'), row('', 'Hulic'))).toBe(1);
+  });
+});
+
 // src/brands.json is published next to the page (https://daggerok.github.io/ETFs/brands.json); the Stocks screener reads its
 // ETF brand list from there, so it must stay equal to the BRANDS list the hub itself uses (same entries, same order).
 describe('brands.json', () => {

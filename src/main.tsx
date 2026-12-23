@@ -3861,23 +3861,41 @@ function identifierKeys(text: string): string[] {
 /** Cells that may hold a security identifier, in the order their values are tried. */
 const SECURITY_ID_COLUMNS = ['CUSIP', 'ISIN', 'FIGI', 'SEDOL', 'Identifier', 'Security ID'];
 
-/** Legal-form, share-class and REIT words dropped from a name before the ticker+name match. */
-const NAME_NOISE_WORDS = ['INC', 'INCORPORATED', 'CORP', 'CORPORATION', 'CO', 'COS', 'COMPANY', 'COMPANIES', 'LTD', 'LIMITED', 'PLC', 'LLC', 'THE', 'CL', 'CLASS', 'CLAS', 'COM', 'COMMON', 'STOCK', 'SHS', 'SHARES', 'ORD', 'NPV', 'REIT', 'PUBLIC'];
+/** Legal-form and share-class words dropped from a name before a match. */
+const NAME_NOISE_WORDS = ['INC', 'INCORPORATED', 'CORP', 'CORPORATION', 'CO', 'COMPANY', 'LTD', 'LIMITED', 'PLC', 'LLC', 'THE', 'CL', 'CLASS', 'COM', 'COMMON', 'STOCK', 'SHS', 'SHARES', 'ORD', 'NPV'];
 
-/** Abbreviations some brands print, spelled out for the ticker+name match. */
-const NAME_ABBREVIATIONS: Record<string, string> = { PPTYS: 'PROPERTIES' };
+/** More words dropped when the ticker matches too: by name alone HULIC REIT is not HULIC. */
+const TICKER_MATCH_NOISE_WORDS = ['COS', 'COMPANIES', 'CLAS', 'REIT', 'PUBLIC', 'SE', 'AG', 'SA', 'NV', 'ASA', 'SPA', 'AB', 'OYJ', 'LP', 'PARTNER'];
+
+/** The depositary receipt wording and all after it (SAP ADR REPRESENTING = SAP SE): the ticker already says which listing. */
+const RECEIPT_TAIL = /\b((SP|SPON|SPONS|SPONSORED|UNSPONSORED)[\s-]+)?(ADR|ADS|AMERICAN DEPOSIT[AO]RY)\b.*$/;
+
+/** Abbreviations and variants some brands print, in one spelling for the ticker+name match. */
+const NAME_ABBREVIATIONS: Record<string, string> = { PPTYS: 'PROPERTIES', FINANCE: 'FINANCIAL' };
+
+/** US state after the legal form (Kimco Realty Corp/MD). Never a slash inside a name: USD/CHF FWD stays apart from USD/SGD FWD. */
+const STATE_SUFFIX = /\b(INC|CORP|CO|LTD|BANCORP|TRUST|TR)\.?\s*\/[A-Z]{2}\s*$/;
+
+/** Words of another issue of the same issuer (preferred, depositary and unit shares, notes), which shows the common stock's ticker. ADRs and LP units are not one. */
+const OTHER_ISSUE = /%|\b(PREF\w*|PFD|PRF|PERP\w*|CUM|CUMU\w*|CONV\w*|DRC|REPSTG|CAP TR|CAPITAL TRUST|SERIES|SENIO\w*|NOTES?|SECS|FIXED)\b|(?<!\bAMERICAN )\bDEPOSI\w*|(?<!\b(LP|PARTNERS) )\bUNITS\b/i;
+
+/** Name in upper case without punctuation or legal-form words (Apple Inc. = APPLE INC): the match of a row by its name alone. */
+function plainNameKey(name: string): string {
+  return name.toUpperCase().replace(/&/g, ' AND ').split(/[^A-Z0-9]+/).filter(word => word && NAME_NOISE_WORDS.indexOf(word) < 0).join(' ');
+}
 
 const securityNameCache: Map<string, string> = new Map();
 
 /**
- * Name in one spelling for the ticker+name match: upper case, no punctuation, legal-form words, share-class letter or
- * state suffix (Apple Inc. = APPLE INC, ALPHABET CLASS A = Alphabet Inc, McDonald's Corp = MCDONALDS, Kimco Realty Corp/MD).
- * The class letter adds nothing here: the match also needs the same ticker, and GOOGL and GOOG differ in it.
+ * Name in one spelling for the ticker+name match: also no share-class letter or state suffix (ALPHABET CLASS A =
+ * Alphabet Inc, McDonald's Corp = MCDONALDS). The class letter adds nothing here: the match also needs the same ticker,
+ * and GOOGL and GOOG differ in it.
  */
 function securityNameKey(name: string): string {
   const cached = securityNameCache.get(name);
   if (cached !== undefined) return cached;
-  const key = name.toUpperCase().replace(/['’]/g, '').replace(/\/[A-Z]{2,3}\b/g, ' ').replace(/\b(CLASS|CLAS|CL)\b[\s.-]*[A-Z]\b/g, ' ').replace(/&/g, ' AND ').split(/[^A-Z0-9]+/).filter(word => word && NAME_NOISE_WORDS.indexOf(word) < 0).map(word => NAME_ABBREVIATIONS[word] || word).join(' ');
+  const text = name.toUpperCase().replace(/['’]/g, '').replace(STATE_SUFFIX, '$1').replace(RECEIPT_TAIL, ' ').replace(/\b(CLASS|CLAS|CL)\b[\s.-]*[A-Z]\b/g, ' ');
+  const key = plainNameKey(text).split(' ').filter(word => TICKER_MATCH_NOISE_WORDS.indexOf(word) < 0).map(word => NAME_ABBREVIATIONS[word] || word).join(' ');
   securityNameCache.set(name, key);
   return key;
 }
@@ -3885,9 +3903,12 @@ function securityNameKey(name: string): string {
 /**
  * True for two spellings of one company name: the shorter one starts the longer one, spaces aside (ILLINOIS TOOL =
  * ILLINOIS TOOL WORKS), or both start with the same two words (ROYAL CARIBBEAN GROUP = ROYAL CARIBBEAN CRUISES). Only
- * asked about rows of one ticker.
+ * asked about rows of one ticker, never about another issue (`OTHER_ISSUE`).
  */
 function isSameCompanyName(a: string, b: string): boolean {
+  // two dates or numbers that differ are two contracts (USD CHF FWD 20261201 and 20261216)
+  const numbers = (name: string): string => (name.match(/\d+/g) || []).join(' ');
+  if (numbers(a) && numbers(b) && numbers(a) !== numbers(b)) return false;
   const [first, second] = a.split(' ');
   const words = b.split(' ');
   if (second && first.length > 2 && second.length > 2 && words[0] === first && words[1] === second) return true;
@@ -3936,8 +3957,8 @@ type SecurityKey = { key: string; shown: string; ticker: string };
  * different identifier kinds (one brand only SEDOLs, another only CUSIPs), but only when no two groups of that ticker
  * and name disagree on a CUSIP, ISIN or SEDOL (FIGIs are not compared: VanEck publishes the composite FIGI of a stock,
  * Schwab another level of it), and a row without identifiers joins an identified group only when exactly one group has
- * its ticker and name (or, failing that, another spelling of it, `isSameCompanyName`). Only the main ticker of an identified group takes
- * part, so a mislabelled row does not count. A ticker alone never merges anything: Vanguard's `T` on Treasuries stays apart from AT&T,
+ * its ticker and name (or, failing that, another spelling of it, `isSameCompanyName`). The name as printed is matched
+ * first, then in one spelling (`securityNameKey`). A mislabelled row takes no part. A ticker alone never merges anything: Vanguard's `T` on Treasuries stays apart from AT&T,
  * MRK GY from MRK, 000100 of Yuhan from 000100 of TCL. The key is the group's first identifier (CUSIP, else ISIN,
  * FIGI, SEDOL), the shown text its main ticker (else the identifier, else the name).
  */
@@ -3951,6 +3972,8 @@ function securityKeys(rows: Array<Record<string, unknown>>): SecurityKey[] {
   const figi: string[] = new Array(count);
   const strong: boolean[] = new Array(count);
   const primary: string[] = new Array(count);
+  // ticker, name and debt or not: with the name as printed, and in one spelling
+  const exactPairs: string[] = new Array(count);
   const pairs: string[] = new Array(count);
   const tickers: string[] = new Array(count);
   const names: string[] = new Array(count);
@@ -4014,16 +4037,19 @@ function securityKeys(rows: Array<Record<string, unknown>>): SecurityKey[] {
     strong[i] = identified(i);
     tickers[i] = ticker;
     names[i] = name;
-    pairs[i] = ticker ? `P:${securityTickerKey(ticker)}|${nameKey}|${isDebtRow(cells) ? 'debt' : ''}` : '';
-    primary[i] = strong[i] ? '' : other ? `D:${other}` : ticker ? '' : nameKey ? `N:${nameKey}` : '';
+    const debt = ticker && isDebtRow(cells) ? 'debt' : '';
+    exactPairs[i] = ticker ? `P:${securityTickerKey(ticker)}|${plainNameKey(name)}|${debt}` : '';
+    pairs[i] = ticker ? `P:${securityTickerKey(ticker)}|${nameKey}|${debt}` : '';
+    const plain = ticker || strong[i] || other ? '' : plainNameKey(name);
+    primary[i] = strong[i] ? '' : other ? `D:${other}` : plain ? `N:${plain}` : '';
     if (cusip[i]) link(cusip[i], i);
     if (isin[i]) link(isin[i], i);
     if (sedol[i]) link(sedol[i], i);
     if (figi[i]) link(figi[i], i);
     if (primary[i]) link(primary[i], i);
   }
-  // the ticker most rows of an identifier group carry: one brand's mislabelled row (GOOGL on the GOOG CUSIP) neither
-  // names the group nor blocks the match of the other ticker
+  // the ticker most rows of an identifier group carry names the group. One brand's mislabelled row (GOOGL on the GOOG
+  // CUSIP) is a rare ticker there that is another group's own: it takes no part in the ticker+name match
   const tickerCounts: Array<Map<string, number> | undefined> = new Array(count);
   for (let i = 0; i < count; i++) {
     if (!tickers[i]) continue;
@@ -4033,6 +4059,9 @@ function securityKeys(rows: Array<Record<string, unknown>>): SecurityKey[] {
     counts.set(ticker, (counts.get(ticker) || 0) + 1);
   }
   const mainTicker: string[] = new Array(count);
+  const mainCount: number[] = new Array(count);
+  // per ticker the most rows an identified group whose own ticker it is has of it
+  const ownCount: Map<string, number> = new Map();
   tickerCounts.forEach((counts, root) => {
     let best = 0;
     counts?.forEach((n, ticker) => {
@@ -4041,22 +4070,31 @@ function securityKeys(rows: Array<Record<string, unknown>>): SecurityKey[] {
         mainTicker[root] = ticker;
       }
     });
+    mainCount[root] = best;
+    if (identified(root)) ownCount.set(mainTicker[root], Math.max(best, ownCount.get(mainTicker[root]) || 0));
   });
-  // ticker and name join identified groups of different identifier kinds, unless two of them disagree (then none join)
-  const groupsByPair: Map<string, number[]> = new Map();
-  // the same identified rows by ticker and debt or not, for the other-spelling match below
-  const groupsByTicker: Map<string, number[]> = new Map();
-  const tickerOfPair = (pair: string): string => `${pair.slice(0, pair.indexOf('|'))}${pair.slice(pair.lastIndexOf('|'))}`;
+  const mislabelled: boolean[] = new Array(count);
   for (let i = 0; i < count; i++) {
-    if (!pairs[i] || !strong[i] || securityTickerKey(tickers[i]) !== mainTicker[find(i)]) continue;
-    const byTicker = groupsByTicker.get(tickerOfPair(pairs[i]));
-    if (byTicker) byTicker.push(i);
-    else groupsByTicker.set(tickerOfPair(pairs[i]), [i]);
-    const list = groupsByPair.get(pairs[i]);
-    if (list) list.push(i);
-    else groupsByPair.set(pairs[i], [i]);
+    if (!tickers[i]) continue;
+    const root = find(i);
+    const ticker = securityTickerKey(tickers[i]);
+    const here = tickerCounts[root]!.get(ticker)!;
+    mislabelled[i] = here * 4 < mainCount[root] && (ownCount.get(ticker) || 0) > here * 10;
   }
-  groupsByPair.forEach(list => {
+  const nameOfPair = (pair: string): string => pair.split('|')[1];
+  const tickerOfPair = (pair: string): string => `${pair.slice(0, pair.indexOf('|'))}${pair.slice(pair.lastIndexOf('|'))}`;
+  const identifiedByKey = (keys: string[]): Map<string, number[]> => {
+    const groups: Map<string, number[]> = new Map();
+    for (let i = 0; i < count; i++) {
+      if (!keys[i] || !strong[i] || mislabelled[i]) continue;
+      const list = groups.get(keys[i]);
+      if (list) list.push(i);
+      else groups.set(keys[i], [i]);
+    }
+    return groups;
+  };
+  // ticker and name join identified groups of different identifier kinds, unless two of them disagree (then none join)
+  const joinIdentified = (groups: Map<string, number[]>): void => groups.forEach(list => {
     if (list.length < 2) return;
     let seenCusip = '';
     let seenIsin = '';
@@ -4072,18 +4110,32 @@ function securityKeys(rows: Array<Record<string, unknown>>): SecurityKey[] {
     }
     for (let n = 1; n < list.length; n++) union(list[0], list[n]);
   });
+  // the name as printed first, then in one spelling: a looser name only adds matches, it never undoes an exact one
+  const exactGroups = identifiedByKey(exactPairs);
+  joinIdentified(exactGroups);
+  const looseGroups = identifiedByKey(pairs);
+  joinIdentified(looseGroups);
+  // the identified rows by ticker and debt or not, for the other-spelling match below
+  const groupsByTicker: Map<string, number[]> = identifiedByKey(pairs.map(pair => (pair ? tickerOfPair(pair) : '')));
+  // the one group all these rows are in, else -1
+  const onlyGroup = (list: number[] | undefined): number => {
+    if (!list || !list.length) return -1;
+    const target = find(list[0]);
+    for (let n = 1; n < list.length; n++) if (find(list[n]) !== target) return -1;
+    return target;
+  };
   // a row without identifiers joins the one identified group of its ticker and name (else of its ticker and another
   // spelling of the name), else the other such rows
-  const nameOfPair = (pair: string): string => pair.split('|')[1];
   const firstWeakByPair: Map<string, number> = new Map();
   for (let i = 0; i < count; i++) {
     if (!pairs[i] || strong[i] || identified(find(i))) continue; // its group may already have joined an identified one
-    let list = groupsByPair.get(pairs[i]);
-    if (!list) list = groupsByTicker.get(tickerOfPair(pairs[i]))?.filter(n => isSameCompanyName(nameOfPair(pairs[n]), nameOfPair(pairs[i])));
-    const target = list && list.length ? find(list[0]) : -1;
-    let unique = target >= 0;
-    for (let n = 1; unique && list && n < list.length; n++) unique = find(list[n]) === target;
-    if (unique) {
+    let list = exactGroups.get(exactPairs[i]);
+    if (onlyGroup(list) < 0) list = looseGroups.get(pairs[i]);
+    if (!list && !OTHER_ISSUE.test(names[i])) {
+      list = groupsByTicker.get(tickerOfPair(pairs[i]))?.filter(n => !OTHER_ISSUE.test(names[n]) && isSameCompanyName(nameOfPair(pairs[n]), nameOfPair(pairs[i])));
+    }
+    const target = onlyGroup(list);
+    if (target >= 0) {
       union(target, i);
       continue;
     }
