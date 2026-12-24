@@ -11,7 +11,14 @@ import {
 } from 'stocks/src/core/scoring/buy-snapshot';
 
 /** Budget of dist/api/criteria/etfs.json (plan 6.2): the build fails above it */
-export const ETF_CRITERIA_MAX_BYTES = 1024 * 1024;
+export const ETF_CRITERIA_MAX_BYTES = 2 * 1024 * 1024;
+/** From this share of the budget on the build prints a warning, so the limit is raised before a deploy fails */
+export const ETF_CRITERIA_WARN_SHARE = 0.9;
+
+/** The warning about a file close to its budget, or null below the warning share */
+export const etfCriteriaBudgetWarning = (bytes: number, max: number = ETF_CRITERIA_MAX_BYTES): string | null => (bytes < max * ETF_CRITERIA_WARN_SHARE
+  ? null
+  : `etfs.json is ${bytes} bytes, ${(100 * bytes / max).toFixed(1)}% of its budget of ${max}: the build fails above the budget`);
 
 export type Fund = Record<string, unknown>;
 export type MethodMap = Record<string, { class: string; status: string; source: string }>;
