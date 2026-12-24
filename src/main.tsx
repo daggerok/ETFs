@@ -153,9 +153,9 @@ const COLUMN_TOOLTIPS: Record<string, string> = {
   'Max Weight': 'Max Weight - highest single-fund weight for this holding across selected ETFs (%).',
   '# ETFs': 'Number of selected ETFs (of any brand) that currently hold this security.',
   ETFs: 'Selected ETFs holding this security.',
-  'Dividend Yield': 'Dividend Yield - as published by the brand feed (trailing 12-month yield or the indicated rate from the latest distribution), in %.',
+  'Dividend Yield': 'Dividend Yield - as published by the brand feed (trailing 12-month yield or the indicated yield from the regular distributions of a year), in %.',
   'SEC Yield': 'SEC Yield (30-Day) - the 30-day SEC yield when the issuer publishes one; a dash otherwise.',
-  'Yield Basis': 'Yield Basis (metrics.dividendYieldBasis) - which definition stands behind the Dividend Yield: 12M official trailing 12-month yield, DIST official distribution rate, OFFC official yield (other definition), CALC computed trailing 12-month, IND indicated (latest distribution x payments per year / NAV). A dash means the feed does not carry the basis yet. Hover a badge for the full text.',
+  'Yield Basis': 'Yield Basis (metrics.dividendYieldBasis) - which definition stands behind the Dividend Yield: 12M official trailing 12-month yield, DIST official distribution rate, OFFC official yield (other definition), CALC computed trailing 12-month, IND indicated (regular distributions of a year / last close). A dash means the feed does not carry the basis yet. Hover a badge for the full text.',
   Frequency: 'Frequency - sortable payment cadence from the published distribution schedule: 01 - Monthly, 04 - Quarterly, 06 - Semi-annually, 12 - Annually; 00 denotes unavailable and 99 irregular.',
   'YTD Return': 'YTD Return - total return since the start of the year. Source and as-of date differ per brand: see the Source badge and Return As Of.',
   'TR 1Y': 'TR 1Y (1-Year Total Return) - cumulative total return over the past year, including reinvested distributions. Official NAV return when the issuer publishes one, otherwise derived or estimated (see Source).',
@@ -3388,7 +3388,7 @@ const YIELD_BASES: Record<string, { badge: string; cls: string; label: string }>
   'official-distribution-rate': { badge: 'DIST', cls: 'src-official', label: 'Official distribution rate (latest distribution annualized / NAV)' },
   'official-other': { badge: 'OFFC', cls: 'src-official', label: 'Official yield (other definition)' },
   'computed-trailing-12m': { badge: 'CALC', cls: 'src-mixed', label: 'Computed trailing 12-month' },
-  indicated: { badge: 'IND', cls: 'src-estimate', label: 'Indicated (latest distribution x payments per year / NAV)' },
+  indicated: { badge: 'IND', cls: 'src-estimate', label: 'Indicated (regular distributions of a year / last close)' },
 };
 const YIELD_BASIS_MISSING = 'Basis not in the feed yet';
 
