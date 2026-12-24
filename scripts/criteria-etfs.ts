@@ -6,12 +6,12 @@
 // postbuild) like scripts/feed-index.ts and reads the brand feeds the same way, from their Pages: api/<slug>/index.json of every brand
 // of src/brands.json. The rows come from src/etf-criteria.ts (the Stocks core scoreEtf); the ETF maps and classes are the files of the
 // pinned stocks package. A brand whose feed could not be read is left out (listed in the log); when no feed could be read nothing is
-// written. A file above the 1 MB budget fails the build.
+// written. A file above the 2 MB budget fails the build, from 90% of it the build prints a warning.
 // `--local <dir>` reads <dir>/<repo>/api/<slug>/index.json instead (the workspace investments folder), for checks without the network
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { etfClasses } from 'stocks/src/core/screener/rows';
-import { buildEtfCriteria, etfCriteriaText, type EtfMaps, type FeedFund } from '../src/etf-criteria';
+import { buildEtfCriteria, etfCriteriaBudgetWarning, etfCriteriaText,type EtfMaps, type FeedFund } from '../src/etf-criteria';
 
 const NAME = /^[A-Za-z0-9._-]+$/;
 const TIMEOUT_MS = 30000;
@@ -85,6 +85,9 @@ async function main(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'etfs.json'), text);
   console.log(`criteria-etfs: ${snapshot.rows.length} funds of ${brands.length - missing.length} brands, missing ${missing.length ? missing.join(' ') : 'none'}, ${text.length} bytes -> ${dir}/etfs.json`);
+  const warning = etfCriteriaBudgetWarning(new TextEncoder().encode(text).length);
+  // `::warning::` makes GitHub Actions show the line on the run page
+  if (warning) console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}criteria-etfs: ${warning}`);
 }
 
 if (require.main === module) main().catch((err: unknown) => { console.error('criteria-etfs: failed,', err); process.exit(1); });

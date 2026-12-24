@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFeedIndex, feedSymbols, indexText } from './feed-index';
 import { collectFunds, parseBrandFeed } from './criteria-etfs';
-import { buildEtfCriteria, etfCriteriaText } from '../src/etf-criteria';
+import { buildEtfCriteria, ETF_CRITERIA_MAX_BYTES, etfCriteriaBudgetWarning, etfCriteriaText } from '../src/etf-criteria';
 
 const html = readFileSync(join(__dirname, '..', 'src', 'index.html'), 'utf8');
 const main = readFileSync(join(__dirname, '..', 'src', 'main.tsx'), 'utf8');
@@ -179,5 +179,18 @@ describe('etf criteria file', () => {
     expect(snap.rows[1]![snap.fields.indexOf('brand')]).toBe('Alpha');
     expect(snap.defs.length).toBeGreaterThan(0);
     expect(JSON.parse(etfCriteriaText(snap)).rows.length).toBe(3);
+  });
+
+  test('a warning from 90% of the budget', () => {
+    const from = Math.ceil(ETF_CRITERIA_MAX_BYTES * 0.9);
+    expect(etfCriteriaBudgetWarning(from - 1)).toBeNull();
+    expect(etfCriteriaBudgetWarning(from)).toContain('90.0% of its budget');
+  });
+
+  test('a file above the budget fails', () => {
+    const { funds, feedAt } = collectFunds(brands, feeds);
+    const snap = buildEtfCriteria(funds, null, { method: {}, tax: {} }, feedAt);
+    snap.rows[0]![snap.fields.indexOf('brand')] = 'x'.repeat(ETF_CRITERIA_MAX_BYTES);
+    expect(() => etfCriteriaText(snap)).toThrow('above the budget');
   });
 });
