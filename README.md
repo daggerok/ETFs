@@ -76,6 +76,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 
 **Local data**
 - `update-data.sh --tradingview` (local only, needs the private workspace scripts and your TradingView session) loads prices, NAV, AUM and dividend figures of the ETF brands, and prices, valuation and dividend figures of Stocks, for the local investments app; nothing is committed or published
+- `update-data.sh --tradingview --publish` (only with the flag, never on its own) then writes the tickers that round checked into the data of their repos and publishes them: a commit and push per ETF brand, a `gh-pages` publish for Stocks. Name them with `TICKERS="SCHD AAPL"`; every other ticker keeps its published files, a run with nothing new commits nothing, and for 60 minutes the data runs on GitHub leave the published tickers alone (`api/<feed>/tradingview.json`). Not with `-l` or `--no-push`
 
 [к оглавлению](#toc)
 
@@ -128,6 +129,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 
 **Локальные данные**
 - `update-data.sh --tradingview` (только локально, нужны скрипты приватного workspace и ваша сессия TradingView) загружает цены, NAV, AUM и дивидендные показатели брендов ETF, а также цены, оценки и дивидендные показатели Stocks для локального приложения investments; ничего не коммитится и не публикуется
+- `update-data.sh --tradingview --publish` (только с этим флагом, сам по себе никогда) после раунда записывает проверенные в нём тикеры в данные их репозиториев и публикует: коммит и push на каждый бренд ETF, публикация `gh-pages` для Stocks. Назовите их через `TICKERS="SCHD AAPL"`; файлы остальных тикеров не меняются, запуск без новых данных ничего не коммитит, и 60 минут запуски на GitHub не трогают опубликованные тикеры (`api/<feed>/tradingview.json`). Не работает с `-l` и `--no-push`
 
 [к оглавлению](#toc)
 
