@@ -75,7 +75,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - `brands.json`, the symbol -> brand feed index and the ETF buy criteria are published with the site, see Published files in the developer section
 
 **Local data**
-- `update-data.sh --tradingview` (local only, needs the private workspace scripts and your TradingView session) loads prices, NAV, AUM and dividend figures of the ETF brands for the local investments app; nothing is committed or published
+- `update-data.sh --tradingview` (local only, needs the private workspace scripts and your TradingView session) loads prices, NAV, AUM and dividend figures of the ETF brands, and prices, valuation and dividend figures of Stocks, for the local investments app; nothing is committed or published
 
 [к оглавлению](#toc)
 
@@ -127,7 +127,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Вместе с сайтом публикуются `brands.json`, индекс символ -> бренд и критерии покупки ETF, см. Published files в разделе для разработчиков
 
 **Локальные данные**
-- `update-data.sh --tradingview` (только локально, нужны скрипты приватного workspace и ваша сессия TradingView) загружает цены, NAV, AUM и дивидендные показатели брендов ETF для локального приложения investments; ничего не коммитится и не публикуется
+- `update-data.sh --tradingview` (только локально, нужны скрипты приватного workspace и ваша сессия TradingView) загружает цены, NAV, AUM и дивидендные показатели брендов ETF, а также цены, оценки и дивидендные показатели Stocks для локального приложения investments; ничего не коммитится и не публикуется
 
 [к оглавлению](#toc)
 
