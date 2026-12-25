@@ -1666,7 +1666,7 @@ function fundRaw(key: string): any {
 function selectedKeys(): string[] {
   if (!store) return [];
   const present = store.keyIndex;
-  return [...state.selected].filter(key => present.has(key));
+  return Array.from(state.selected).filter(key => present.has(key));
 }
 
 /**
@@ -1940,11 +1940,11 @@ function brandAllowedFlags(): Uint8Array {
 }
 
 function hiddenCategoriesSig(): string {
-  return [...state.hiddenCategories].sort().join(',');
+  return Array.from(state.hiddenCategories).sort().join(',');
 }
 
 function hiddenBrandsSig(): string {
-  return [...state.hiddenBrands].sort().join(',');
+  return Array.from(state.hiddenBrands).sort().join(',');
 }
 
 function isStaleId(id: number): boolean {
@@ -2439,7 +2439,7 @@ function applyBrandSelection(selected: Set<string>): void {
 
 function applyCategorySelection(selected: Set<string>): void {
   const known = new Set(categoryItems.map(item => item.id));
-  const unseen = [...state.hiddenCategories].filter(name => !known.has(name)); // categories of brands not loaded yet stay hidden
+  const unseen = Array.from(state.hiddenCategories).filter(name => !known.has(name)); // categories of brands not loaded yet stay hidden
   state.hiddenCategories = new Set([...categoryItems.map(item => item.id).filter(name => !selected.has(name)), ...unseen]);
   persistViewFilters();
   renderBusy();
@@ -2566,7 +2566,7 @@ function applyColumnSelection(selected: Set<string>): void {
 
 function renderBrandList(): void {
   const sig = [
-    brandStatus.join(','), brandFunds.map(list => list.length).join(','), hiddenBrandsSig(), [...remoteFallback].join(','),
+    brandStatus.join(','), brandFunds.map(list => list.length).join(','), hiddenBrandsSig(), Array.from(remoteFallback).join(','),
     BRANDS.map((_, i) => brandStaleDays(i) ?? '').join(','),
   ].join('|');
   if (sig === brandListSig) return;
@@ -3034,7 +3034,7 @@ function initSearchSuggest(): void {
     const kindItems = item.kind === 'brand' ? brandDropdownItems() : categoryItems;
     const current = new Set(kindItems.filter(entry => entry.selected).map(entry => entry.id));
     const everything = current.size === kindItems.length;
-    const next = only || everything ? new Set([item.id]) : new Set([...current, item.id]);
+    const next = only || everything ? new Set([item.id]) : new Set(Array.from(current).concat(item.id));
     const value = input.value;
     input.value = `${value.slice(0, term.start)}${value.slice(term.end)}`.replace(/\s{2,}/g, ' ').trimStart();
     setCurrentQuery(input.value.trim());
@@ -4384,7 +4384,7 @@ function getDedupedWatchlistRows(): WatchlistRow[] {
     // display strings of the column filters (an unavailable value is an empty cell)
     row.cells = [row.symbol, row.name, row.funds.map(keyTicker).join(', '), String(row.fundCount), row.weightSum === null ? '' : `${row.weightSum.toFixed(3)}%`, row.maxWeight === null ? '' : `${row.maxWeight.toFixed(3)}%`, row.identifier];
   });
-  const rows = [...map.values()];
+  const rows = Array.from(map.values());
   watchlistCache = { signature, rows };
   return rows;
 }
@@ -4746,7 +4746,7 @@ function renderHeaderSummary(subtitle: HTMLElement, keys: Iterable<string>, acti
   // Move existing nodes: provenance links and their handlers remain intact.
   panel.replaceChildren(...Array.from(subtitle.childNodes));
   subtitle.replaceChildren();
-  const selected = [...keys].sort((a, b) => collator.compare(keyTicker(a), keyTicker(b)));
+  const selected = Array.from(keys).sort((a, b) => collator.compare(keyTicker(a), keyTicker(b)));
   if (!selected.length) return;
   const paint = (count: number): void => {
     subtitle.replaceChildren();
@@ -5115,7 +5115,7 @@ function blacklistTickers(rawTickers: string[]): void {
       (store ? store.tickerIndex.get(ticker) || [] : []).forEach(id => state.blacklist.add(store ? store.keys[id] : ''));
     });
   blacklistVersion += 1;
-  [...state.selected].forEach(key => { if (state.blacklist.has(key)) state.selected.delete(key); });
+  Array.from(state.selected).forEach(key => { if (state.blacklist.has(key)) state.selected.delete(key); });
   if (state.activeFundKey && state.blacklist.has(state.activeFundKey)) {
     state.activeFundKey = selectedKeys()[0] || null;
   }
@@ -5148,7 +5148,7 @@ function clearBlacklist(): void {
 
 function renderBlacklistPanel(): void {
   el.blacklistChips.innerHTML = '';
-  const keys = [...state.blacklist].sort((a, b) => collator.compare(keyTicker(a), keyTicker(b)));
+  const keys = Array.from(state.blacklist).sort((a, b) => collator.compare(keyTicker(a), keyTicker(b)));
   keys.forEach(key => {
     const brand = brandByRepo(keyRepo(key));
     const chip = document.createElement('span');
@@ -5342,20 +5342,20 @@ function fitTableHeight(): void {
 // =========================================================================
 
 function persistSelection(): void {
-  lsSet(SELECTED_KEY, JSON.stringify([...state.selected]));
+  lsSet(SELECTED_KEY, JSON.stringify(Array.from(state.selected)));
   if (state.activeFundKey) lsSet(ACTIVE_FUND_KEY, state.activeFundKey);
   else lsRemove(ACTIVE_FUND_KEY);
 }
 
 function persistBlacklist(): void {
-  lsSet(BLACKLIST_KEY, JSON.stringify([...state.blacklist]));
+  lsSet(BLACKLIST_KEY, JSON.stringify(Array.from(state.blacklist)));
 }
 
 function persistViewFilters(): void {
   lsSet(VIEW_FILTERS_KEY, JSON.stringify({
-    hiddenBrands: [...state.hiddenBrands],
-    hiddenCategories: [...state.hiddenCategories],
-    hiddenCols: [...state.hiddenCols],
+    hiddenBrands: Array.from(state.hiddenBrands),
+    hiddenCategories: Array.from(state.hiddenCategories),
+    hiddenCols: Array.from(state.hiddenCols),
     hideStale: state.hideStale,
     staleDays: state.staleDays,
   }));
@@ -5422,7 +5422,7 @@ function stringList(value: unknown): string[] {
 function restoreSelectedEtfs(): void {
   state.selected = new Set(stringList(lsGetJson(SELECTED_KEY, [])));
   const savedActive = lsGet(ACTIVE_FUND_KEY) || '';
-  state.activeFundKey = savedActive && state.selected.has(savedActive) ? savedActive : ([...state.selected][0] || null);
+  state.activeFundKey = savedActive && state.selected.has(savedActive) ? savedActive : (Array.from(state.selected)[0] || null);
 }
 
 function restoreBlacklist(): void {
