@@ -119,6 +119,45 @@ describe('watchlist securities', () => {
   });
 });
 
+// Brands write dates as `Dec 22 2026`, `12/22/2026`, `21-Aug-2026` and more; History and Distributions must sort them by
+// time. sortRows() and the date reader are cut out of main.tsx like sheetRows() above.
+describe('date sorting', () => {
+  const cut = (from: string, to: string) => {
+    const start = main.indexOf(from);
+    const end = main.indexOf(to, start);
+    if (start < 0 || end < 0) throw new Error(`${from} .. ${to} not found in src/main.tsx`);
+    return main.slice(start, end);
+  };
+  const sorted = (values: string[], sortDir: 'asc' | 'desc'): string[] => {
+    const source = new Bun.Transpiler({ loader: 'ts' }).transformSync([
+      cut('const DASH =', '\n'),
+      cut('function numberOrNull', 'function numberCell'),
+      cut('const MONTH_ABBR', 'const MAGNITUDES'),
+      cut('function monthFromName', '/** Time of day'),
+      cut('function isEmptyValue', 'function sortHeader'),
+    ].join('\n'));
+    const sortRows: (rows: Array<Record<string, string>>) => Array<Record<string, string>> =
+      new Function('state', `${source}; return sortRows;`)({ sortKey: 'Date', sortDir });
+    return sortRows(values.map((value) => ({ Date: value }))).map((row) => String(row.Date));
+  };
+
+  // oldest first in every list
+  const forms: Array<[string, string[]]> = [
+    ['Dec 22 2026', ['Sep 30 2024', 'Sep 30 2025', 'Dec 1 2025', 'Apr 2 2026']],
+    ['Dec 22, 2026', ['Sep 30, 2024', 'Sep 30, 2025', 'Dec 1, 2025', 'Apr 2, 2026']],
+    ['12/22/2026', ['09/30/2024', '9/30/25', '12/01/2025', '04/02/2026']],
+    ['21-Aug-2026', ['30-Sep-2024', '30-Sep-2025', '1-Dec-2025', '2-Apr-2026']],
+    ['2026-12-22', ['2024-09-30', '2025-09-30', '2025-12-01', '2026-04-02']],
+  ];
+  for (const [form, oldestFirst] of forms) {
+    test(`${form} sorts by time, empty values last`, () => {
+      const mixed = [oldestFirst[2], '-', oldestFirst[0], oldestFirst[3], oldestFirst[1]];
+      expect(sorted(mixed, 'asc')).toEqual([...oldestFirst, '-']);
+      expect(sorted(mixed, 'desc')).toEqual([...oldestFirst].reverse().concat('-'));
+    });
+  }
+});
+
 // src/brands.json is published next to the page (https://daggerok.github.io/ETFs/brands.json); the Stocks screener reads its
 // ETF brand list from there, so it must stay equal to the BRANDS list the hub itself uses (same entries, same order).
 describe('brands.json', () => {
