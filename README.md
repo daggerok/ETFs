@@ -47,6 +47,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Hide stale returns older than N days
 - Filter row under every column header: AND, OR, NOT, ranges, dates, regex and empty-value rules
 - Column type badges with auto-detection, click to change
+- Clear Filters, a button above the table while something narrows it: column filters, the search and the screener chips go in one click
 
 **ETF screener**
 - Preset chips with the count of passing funds, `All of` and `Any of`, narrowing `and` chips, exclusion with `¬`, and the funnel of every condition
@@ -100,6 +101,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Скрыть устаревшие доходности старше N дней
 - Строка фильтров под каждой колонкой: И, ИЛИ, НЕ, диапазоны, даты, регулярки и правила для пустых значений
 - Метки типов колонок с автоопределением, клик меняет тип
+- Clear Filters, кнопка над таблицей, пока что-то её сужает: фильтры колонок, поиск и чипы скринера снимаются одним нажатием
 
 **Скринер ETF**
 - Чипы пресетов с числом подходящих фондов, `All of` и `Any of`, сужающие чипы `and`, исключение через `¬`, воронка по каждому условию
