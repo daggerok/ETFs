@@ -118,3 +118,22 @@ describe('source of the returns', () => {
     expect(classifyBasis('unavailable')).toBeNaN();
   });
 });
+
+describe('a comma in a number filter', () => {
+  const keeps = (filter: string, type: ColType, cells: string[]) => {
+    const compiled = engine.compileFilter(filter, type);
+    if (!compiled || !compiled.ok) throw new Error(`${filter} does not compile`);
+    return cells.filter(cell => compiled.test(engine.parseCellValue(cell, type), cell.toLowerCase()));
+  };
+
+  test('between digit groups it is part of the number', () => {
+    expect(keeps('>1,000', 'number', ['5', '999', '1,001'])).toEqual(['1,001']);
+    expect(keeps('$1,000..$2,500', 'currency', ['$5', '$1,500', '$3,000'])).toEqual(['$1,500']);
+  });
+
+  test('anywhere else it is still OR', () => {
+    expect(keeps('=5, =100', 'number', ['5', '100', '5100'])).toEqual(['5', '100']);
+    expect(keeps('10..50,100..200', 'number', ['20', '70', '150'])).toEqual(['20', '150']);
+    expect(keeps('1,000', 'string', ['a 1', 'b 000', 'c 2'])).toEqual(['a 1', 'b 000']);
+  });
+});
