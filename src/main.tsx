@@ -656,11 +656,6 @@ function toCsv(rows: string[][]): string {
     .join('\r\n');
 }
 
-/** One TXT line cell: tabs and line breaks would break the columns. */
-function txtCell(cell: unknown): string {
-  return String(cell ?? '').replace(/[\t\r\n]+/g, ' ');
-}
-
 function exportFileName(scope: string, extension: string): string {
   const stamp = new Date(wallClockNow()).toISOString().slice(0, 10); // the day of the browser clock
   return `etfs-hub-${scope.toLowerCase().replace(/\s+/g, '-')}-${stamp}.${extension}`;
@@ -3131,6 +3126,7 @@ function render(keepRows = true): void {
   setCatalogColumnStyle(state.activeTab !== 'watchlist' && !isDetailTab(state.activeTab));
   el.screenerPanel.hidden = state.activeTab === 'watchlist' || isDetailTab(state.activeTab); // the screener narrows only the ETF table
   renderFilterControls();
+  renderTableActions();
   fitTableHeight();
   syncHeadHeight();
   renderStaticLoadSentinel();
@@ -5292,10 +5288,67 @@ function currentExportRows(): { headers: string[]; rows: string[][]; scope: stri
   };
 }
 
+/** The `Ticker` column of a detail table, -1 when it has none (Overview, History, Distributions, sheets without tickers). */
+function tickerColumn(headers: string[]): number {
+  return headers.findIndex(header => /^ticker$/i.test(String(header).trim()));
+}
+
+/** Tickers of the rows in their order: blank and dash cells out, each once. */
+function tickerValues(rows: string[][], column: number): string[] {
+  if (column < 0) return [];
+  const values = rows.map(row => String(row[column] ?? '').trim()).filter(value => value && !/^(-+|—|–|n\/a)$/i.test(value));
+  return Array.from(new Set(values));
+}
+
+/** Headers of the open detail table, without building its rows; empty while they are not loaded. */
+function detailHeaders(): string[] {
+  const fund = getActiveFund();
+  if (!fund || state.activeTab === 'detail:overview') return []; // Overview lists Section, Metric and Value
+  if (state.activeTab === 'detail:distributions') {
+    const meta = fundMetaCache.get(fund.key);
+    return (meta && meta.distributions && meta.distributions.headers) || [];
+  }
+  const entry = sheetState.get(sheetKey(state.activeTab === 'detail:history' ? 'history' : 'holdings'));
+  return entry ? entry.headers : [];
+}
+
+/** Export .txt is off on a detail tab whose table has no Ticker column. */
+function renderTableActions(): void {
+  if (el.resetBtn.disabled) return; // the catalog is not loaded yet
+  const txt = el.exportTxtBtn;
+  const off = isDetailTab(state.activeTab) && tickerColumn(detailHeaders()) < 0;
+  if (!txt.dataset.about) txt.dataset.about = txt.title; // the tooltip of index.html, kept for the Guide while the item is off
+  txt.disabled = off;
+  txt.title = off ? 'This table has no Ticker column' : txt.dataset.about;
+}
+
+/** The tickers of the shown rows in the shown order, each once (Export .txt). */
+function shownTickers(exportData: { headers: string[]; rows: string[][] }): string[] {
+  if (state.activeTab === 'watchlist') return watchlistTickers(getVisibleWatchlistRows()); // its Ticker column shows a CUSIP or a name for a row without a ticker
+  return tickerValues(exportData.rows, tickerColumn(exportData.headers));
+}
+
+/** A short message at the bottom of the window, gone after `lifeMs` (the same as in the brand apps). */
+function tableActionNote(message: string, lifeMs: number): void {
+  let note = document.getElementById('table-action-note');
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'table-action-note';
+    note.setAttribute('role', 'status');
+    note.className = 'ui-panel fixed bottom-10 left-1/2 z-50 -translate-x-1/2 px-4 py-2 text-sm shadow-lg';
+    document.body.appendChild(note);
+  }
+  note.textContent = message;
+  note.hidden = !message;
+  clearTimeout(tableActionNoteTimer);
+  if (message && lifeMs) tableActionNoteTimer = setTimeout(() => tableActionNote('', 0), lifeMs);
+}
+var tableActionNoteTimer: ReturnType<typeof setTimeout> | undefined; // var: hoisted, safe wherever the block stands
+
 function copyTickers(): void {
   let values: string[] = [];
   if (state.activeTab === 'watchlist') values = watchlistTickers(getVisibleWatchlistRows()); // real tickers only, each once (two securities can show one ticker)
-  else if (isDetailTab(state.activeTab)) { const fund = getActiveFund(); values = fund ? [fund.ticker] : []; } // detail sheets have no ticker column: copy the shown fund's ticker
+  else if (isDetailTab(state.activeTab)) { const fund = getActiveFund(); values = fund ? [fund.ticker] : []; } // a detail tab describes one fund: copy its ticker, never the tickers it holds (Export .txt saves those)
   else values = catalogIds().map(id => (store ? store.ticker[id] : ''));
   values = values.sort((a, b) => collator.compare(a, b));
   if (!values.length) return;
@@ -5328,8 +5381,10 @@ function exportCsv(): void {
 
 function exportTxt(): void {
   const exportData = currentExportRows();
-  if (!exportData.rows.length || !confirmExport(exportData.warning)) return;
-  testHooks().downloadText([exportData.headers, ...exportData.rows].map(row => row.map(txtCell).join('\t')).join('\n'), exportFileName(exportData.scope, 'txt'), 'text/plain;charset=utf-8;');
+  const values = shownTickers(exportData);
+  if (!values.length) { tableActionNote('The shown rows have no tickers, so nothing was saved.', 6000); return; }
+  if (!confirmExport(exportData.warning)) return;
+  testHooks().downloadText(values.join('\n'), exportFileName(exportData.scope, 'txt'), 'text/plain;charset=utf-8;');
 }
 
 // =========================================================================
@@ -6167,12 +6222,10 @@ function guideCommonTopics(): Record<string, GuideTopic> {
   const items: any[] = panel ? Array.from(panel.querySelectorAll('[role="menuitem"]')) : [];
   const said: Record<string, string> = {
     'copy-btn': 'copies the tickers of the rows the table shows, after the search and the filters.',
-    'export-csv-btn': 'downloads the shown rows as a CSV file, in the shown order, starting with the # column.',
-    'export-txt-btn': 'downloads the tickers of the shown rows as a text file, one per line.',
   };
   const lines = items.map(item => {
     const label = String(item.textContent || '').replace(/\s+/g, ' ').trim();
-    const about = said[item.id] || String(item.getAttribute('title') || '').trim();
+    const about = said[item.id] || String(item.getAttribute('data-about') || item.getAttribute('title') || '').trim(); // data-about: the tooltip of an item that is off right now
     return about ? `${label}: ${about}` : label;
   });
   return {

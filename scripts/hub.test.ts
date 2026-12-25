@@ -36,6 +36,26 @@ describe('hub page', () => {
   });
 });
 
+// Export .txt saves only tickers (owner 2026-12-25). The two pure functions are cut out of main.tsx, because main.tsx itself needs a DOM.
+describe('tickers of the shown rows (Export .txt)', () => {
+  const start = main.indexOf('/** The `Ticker` column of a detail table');
+  const end = main.indexOf('/** Headers of the open detail table');
+  const source = start > 0 && end > start ? new Bun.Transpiler({ loader: 'ts' }).transformSync(main.slice(start, end)) : '';
+  const { tickerColumn, tickerValues } = new Function(`${source}; return { tickerColumn, tickerValues };`)();
+
+  test('finds the Ticker column, -1 without one', () => {
+    expect(tickerColumn(['#', 'Name', ' ticker '])).toBe(2);
+    expect(tickerColumn(['#', 'Date', 'NAV'])).toBe(-1);
+    expect(tickerColumn(['#', 'Ticker Name'])).toBe(-1);
+  });
+
+  test('keeps the shown order, each ticker once, no blank and dash cells', () => {
+    const rows = ['MSFT', 'AAPL', '', '-', '--', '—', 'N/A', ' MSFT ', 'BRK.B'].map((ticker, index) => [String(index + 1), ticker]);
+    expect(tickerValues(rows, 1)).toEqual(['MSFT', 'AAPL', 'BRK.B']);
+    expect(tickerValues(rows, -1)).toEqual([]);
+  });
+});
+
 // Six brands (Franklin, Global-X, Neos, ProShares, Themes, VanEck) publish distribution rows as objects keyed by the header;
 // the Distributions tab and its export threw on row.join(' ') for every fund of those brands. sheetRows() is cut out of
 // main.tsx and run here, because main.tsx itself needs a DOM.

@@ -74,7 +74,7 @@ One searchable catalog of about 2,700 ETFs from 29 brands. Sort, screen and comp
 
 **Export and tools**
 - Copy tickers
-- Export CSV and TXT of exactly the shown rows
+- `Export .csv` saves exactly the shown rows with all their columns, `Export .txt` only their tickers, one per line
 - Blacklist of funds to hide
 - `Clear` dialog to reset chosen parts of the saved state
 - Light, dark and system theme
@@ -227,7 +227,7 @@ ETFs is an independent, unofficial tool; it is not affiliated with, endorsed by,
 
 **Экспорт и инструменты**
 - Копирование тикеров
-- Экспорт CSV и TXT ровно показанных строк
+- `Export .csv` сохраняет ровно показанные строки со всеми колонками, `Export .txt` только их тикеры, по одному в строке
 - Чёрный список фондов для скрытия
 - Диалог `Clear` для сброса выбранных частей сохранённого состояния
 - Светлая, тёмная и системная тема

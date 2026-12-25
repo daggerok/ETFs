@@ -89,7 +89,7 @@ describe('column filter engine', () => {
 });
 
 describe('CSV cells', () => {
-  const { toCsv } = run<{ toCsv: (rows: string[][]) => string }>(cut('const PLAIN_NUMBER', '/** One TXT line cell'), 'toCsv');
+  const { toCsv } = run<{ toCsv: (rows: string[][]) => string }>(cut('const PLAIN_NUMBER', 'function exportFileName('), 'toCsv');
 
   test('numbers and the dash of an empty cell stay as they are', () => {
     ['-', '-5', '-0.25%', '+1.2', '-9.28E-7', '-$12', '-.5'].forEach(cell => expect(toCsv([[cell]])).toBe(cell));
