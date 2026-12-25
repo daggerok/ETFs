@@ -70,6 +70,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Blacklist of funds to hide
 - `Clear` dialog to reset chosen parts of the saved state
 - Light, dark and system theme
+- Content fades out softly where the table, the lists and the windows scroll under a still edge
 - In-app Guide with a reference of every column
 
 **For other apps**
@@ -124,6 +125,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Чёрный список фондов для скрытия
 - Диалог `Clear` для сброса выбранных частей сохранённого состояния
 - Светлая, тёмная и системная тема
+- Содержимое мягко исчезает там, где таблица, списки и окна прокручиваются под неподвижный край
 - Встроенный Guide со справкой по каждой колонке
 
 **Для других приложений**
