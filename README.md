@@ -61,7 +61,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 **Watchlist and detail tabs**
 - Funds of any brand in one Watchlist, kept in the browser
 - Holdings aggregated by security across the selected funds, with how many funds hold each; funds whose holdings did not load are named, with a Retry button
-- Closed funds keep their row with a `Closed` badge and a link to the notice
+- Closed funds keep their row with a `Closed` badge and a link to the notice; a fund that moved to another issuer shows its new ticker, e.g. `Now TBIT`
 - Overview, Holdings, History and Distributions tabs per fund
 
 **Export and tools**
@@ -115,7 +115,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 **Watchlist и вкладки фонда**
 - Фонды любых брендов в одном Watchlist, хранится в браузере
 - Позиции складываются по бумаге по всем выбранным фондам, видно, сколько фондов её держат; фонды, чьи позиции не загрузились, названы, рядом кнопка Retry
-- Закрытые фонды остаются в списке с меткой `Closed` и ссылкой на уведомление
+- Закрытые фонды остаются в списке с меткой `Closed` и ссылкой на уведомление; у фонда, который ушёл к другому эмитенту, метка показывает новый тикер, например `Now TBIT`
 - Вкладки Overview, Holdings, History и Distributions у каждого фонда
 
 **Экспорт и инструменты**

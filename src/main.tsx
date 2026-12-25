@@ -1438,7 +1438,7 @@ function buildStore(): Store {
     result.fields.basis[i] = `${BASIS_BADGES[Number.isFinite(basisCls[i]) ? String(basisCls[i]) : 'none'].label} ${basisWords} ${String(metrics.returnsBasis ?? '')}`.toLowerCase();
     result.fields.exchange[i] = String(fund.exchange ?? '').toLowerCase();
     result.search[i] = [
-      fund.ticker, fund.name, brand.brand, brand.repo, category, fund.cusip, fund.isin, fund.exchange, basisWords, closedFundText(fund),
+      fund.ticker, fund.name, brand.brand, brand.repo, category, fund.cusip, fund.isin, fund.exchange, basisWords, fundNameText('', fund),
     ].map(value => String(value ?? '').toLowerCase()).join(' ');
     result.keyIndex.set(result.keys[i], i);
     const clean = sanitizeTicker(fund.ticker);
@@ -4225,19 +4225,23 @@ function watchlistTickers(rows: Array<{ ticker: string }>): string[] {
 }
 
 // ---- closed funds (Q21): index rows with `status: closed`, `closedDate` and `closedSource` stay listed with a badge ----
+// A fund that left the issuer and trades on under another ticker also carries `renamedTo`: it is not called closed or liquidated.
 
-/** `Closed <date>` for a closed fund's index row, '' for any other fund. */
+/** `Closed <date>` for a closed fund's index row, `Now <ticker> since <date>` for a renamed one, '' for any other fund. */
 function closedFundText(fund: Record<string, unknown> | null | undefined): string {
   if (!fund || fund.status !== 'closed') return '';
   const date = String(fund.closedDate ?? '').trim();
+  const renamedTo = String(fund.renamedTo ?? '').trim();
+  if (renamedTo) return date ? `Now ${renamedTo} since ${date}` : `Now ${renamedTo}`;
   return date ? `Closed ${date}` : 'Closed';
 }
 
-/** Fund Name text for the column filter and the search: the name plus `Closed <date>`, so `closed` finds the closed funds and `!closed` hides them. */
+/** Fund Name text for the column filter and the search: the name plus the badge text, so `closed` finds the closed and renamed funds and `!closed` hides them. */
 function fundNameText(name: unknown, fund: Record<string, unknown> | null | undefined): string {
   const closed = closedFundText(fund);
   const text = String(name ?? '');
-  return closed ? `${text} ${closed}` : text;
+  if (!closed) return text;
+  return fund?.renamedTo ? `${text} ${closed} closed` : `${text} ${closed}`;
 }
 
 /** Badge after the fund name: links the SEC filing or issuer notice of the closing (`closedSource`, https only). */
@@ -4245,7 +4249,10 @@ function closedBadgeHtml(fund: Record<string, unknown> | null | undefined): stri
   const text = closedFundText(fund);
   if (!text || !fund) return '';
   const source = String(fund.closedSource ?? '').trim();
-  const tip = 'The fund is closed (liquidated): it keeps its last published data';
+  const renamedTo = String(fund.renamedTo ?? '').trim();
+  const tip = renamedTo
+    ? `The fund left this issuer and trades as ${renamedTo}: this row keeps its last published data`
+    : 'The fund is closed (liquidated): it keeps its last published data';
   if (/^https:\/\//i.test(source)) return ` <a class="closed-badge" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(`${tip}. Source: ${source}`)}">${escapeHtml(text)}</a>`;
   return ` <span class="closed-badge" title="${escapeHtml(tip)}">${escapeHtml(text)}</span>`;
 }
