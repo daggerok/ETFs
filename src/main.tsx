@@ -979,10 +979,20 @@ function detectColType(samples: string[]): ColType {
 
 // ---- filter expressions ---------------------------------------------------------
 
+/**
+ * A comma inside a number of a numeric column, 1,000 or $1,234.50, is part of it, not an OR: one to three digits before, three after.
+ * `5, 100` with a space is still 5 or 100, and `10..50,100..200` two ranges
+ */
+function isThousandsComma(before: string, rest: string): boolean {
+  if (!/(^|\.\.|[^\d.,])[1-9]\d{0,2}(,\d{3})*$/.test(before) || !/^,\d{3}(?!\d)/.test(rest)) return false;
+  return !(before.includes('..') && /^[\d,.]*?\.\./.test(rest));
+}
+
 type FilterToken = { op: string; text: string; neg: boolean; quoted: boolean; regex: boolean; flags: string };
 
 /** Splits an expression into AND tokens grouped by commas (OR groups); quotes keep spaces, !/>= prefixes may precede a quote. */
-function tokenizeFilter(input: string): FilterToken[][] {
+function tokenizeFilter(input: string, type: ColType = 'string'): FilterToken[][] {
+  const numeric = type === 'number' || type === 'percent' || type === 'currency';
   const groups: FilterToken[][] = [[]];
   let i = 0;
   const length = input.length;
@@ -1015,7 +1025,7 @@ function tokenizeFilter(input: string): FilterToken[][] {
       }
     }
     if (!quoted && !regex) {
-      while (i < length && input[i] !== ' ' && input[i] !== '\t' && input[i] !== ',') { text += input[i]; i += 1; }
+      while (i < length && input[i] !== ' ' && input[i] !== '\t' && (input[i] !== ',' || numeric && isThousandsComma(text, input.slice(i)))) { text += input[i]; i += 1; }
     }
     const word = !neg && prefix === '' && !quoted && !regex ? text.toLowerCase() : '';
     if (word === 'and' || word === '&&') continue;
@@ -1185,7 +1195,7 @@ function evalCondition(condition: Condition, type: ColType, num: number, text: s
 /** Compiles a filter expression for a column type. `text` passed to test() must be lower-case; `num` is NaN when unavailable. Null for an empty expression. */
 function compileFilter(input: string, type: ColType, now: number = wallClockNow()): CompiledFilter | null {
   if (input.trim() === '') return null;
-  const groups = tokenizeFilter(input);
+  const groups = tokenizeFilter(input, type);
   if (!groups.length) return null;
   const compiled: Condition[][] = [];
   for (const group of groups) {
