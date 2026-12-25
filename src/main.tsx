@@ -6128,7 +6128,7 @@ function guideCommonTopics(): Record<string, GuideTopic> {
       id: 'filters',
       title: 'Column filters and types',
       body: [
-        'The row of inputs under the headers filters each column. Filters of different columns add up (AND), the search applies on top, and Copy Tickers and the exports take the filtered rows. Filters: on or off shows or hides that row. The Clear Filters button above the table appears while something narrows it and empties these filters, the search and, on All ETFs, the screener chips.',
+        'The row of inputs under the headers filters each column. Filters of different columns add up (AND), the search applies on top, and Copy Tickers and the exports take the filtered rows. Filters: on or off shows or hides that row. The Clear Filters button above the table appears while something narrows it and empties these filters' + (document.getElementById('screener-panel') ? ', the search and, on All ETFs, the screener chips.' : ' and the search.'),
         'Inside one filter a space means AND (>10 <50: both hold) and a comma means OR (<10,>50: either holds), so a comma inside a filter is part of it. A leading ! means NOT, ? an empty value and !? a value that is there. Every type lists its examples one a line in the reference below and in the tooltip of its filter.',
         'The badge next to a header is the column type: ABC text, 123 number, % percentage, $ money, D date, DT date and time, T time. It is detected from the cells; a click cycles it, Shift+click goes back to the detected one. Filters and types are remembered in this browser.',
       ],
