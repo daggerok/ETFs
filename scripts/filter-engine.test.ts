@@ -91,13 +91,13 @@ describe('column filter engine', () => {
 describe('CSV cells', () => {
   const { toCsv } = run<{ toCsv: (rows: string[][]) => string }>(cut('const PLAIN_NUMBER', 'function exportFileName('), 'toCsv');
 
-  test('numbers and the dash of an empty cell stay as they are', () => {
-    ['-', '-5', '-0.25%', '+1.2', '-9.28E-7', '-$12', '-.5'].forEach(cell => expect(toCsv([[cell]])).toBe(cell));
+  test('numbers, a leverage and the dashes of an empty cell stay as they are', () => {
+    ['-', '--', '-2x', '+3x', '-5', '-0.25%', '+1.2', '-9.28E-7', '-$12', '-.5'].forEach(cell => expect(toCsv([[cell]])).toBe(cell));
     ['-1,234.50', '-$1,234.50'].forEach(cell => expect(toCsv([[cell]])).toBe(`"${cell}"`));
   });
 
   test('a formula is still neutralized', () => {
-    ['=1+1', '-A1', '-cmd|x', '-1+1', '+$A$1', '@SUM(A1)', '--', '-1,A1'].forEach(cell => expect(toCsv([[cell]]).replace(/"/g, '')).toBe(`'${cell}`));
+    ['=1+1', '-A1', '-cmd|x', '-1+1', '+$A$1', '@SUM(A1)', '---', '-USD CASH-', '-1,A1'].forEach(cell => expect(toCsv([[cell]]).replace(/"/g, '')).toBe(`'${cell}`));
   });
 });
 

@@ -640,11 +640,11 @@ function downloadText(text: string, fileName: string, mime: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10000); // revoking at once can abort the download in Safari and Firefox
 }
 
-const PLAIN_NUMBER = /^[+-]?[$€£¥]?(\d[\d,]*\.?\d*|\.\d+)(e[+-]?\d+)?%?$/i; // -5, -1,234.50, -$1,234.50, -9.28E-7, +1.2%
+const PLAIN_NUMBER = /^[+-]?[$€£¥]?(\d[\d,]*\.?\d*|\.\d+)(e[+-]?\d+)?[%x]?$/i; // -5, -1,234.50, -$1,234.50, -9.28E-7, +1.2%, -2x
 
-/** Spreadsheet formula injection guard: a text cell that starts with = + - @ TAB or CR gets a leading apostrophe (plain numbers and the lone dash of an empty cell are left alone). */
+/** Spreadsheet formula injection guard: a text cell that starts with = + - @ TAB or CR gets a leading apostrophe (plain numbers and the - or -- of an empty cell are left alone). */
 function neutralizeFormula(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) && value !== '-' && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
+  return /^[=+\-@\t\r]/.test(value) && !/^--?$/.test(value) && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
 }
 
 function toCsv(rows: string[][]): string {
