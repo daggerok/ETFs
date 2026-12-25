@@ -16,6 +16,7 @@
  */
 @import "tailwindcss";
 @import "stocks/src/core/screener-ui/screener.css";
+@import "./clear-filters/clear-filters.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

@@ -17,6 +17,8 @@
 // The ETF screener (owner 2026-11-16: "on etfs only etfs"): panel, engine, presets and scoring come from the Stocks core as a git
 // dependency (package.json "stocks": "github:daggerok/Stocks#<commit>"), never copied; README Developer notes says how to bump the pin
 import { createScreenerUi, screenerStorageKeys } from 'stocks/src/core/screener-ui';
+import { countFilters } from './clear-filters/count';
+import { ClearFiltersPill, createClearFiltersPill } from './clear-filters/pill';
 import { createI18n, pick as pickText } from 'stocks/src/core/i18n';
 import { createUniverse, etfClasses, EtfClasses, etfRow, Preset, ScreenerRow, Universe } from 'stocks/src/core/screener';
 import { etfMetrics as criteriaMetrics, scoreFund, type EtfMaps } from './etf-criteria';
@@ -3698,11 +3700,25 @@ function renderFilterControls(): void {
   el.filtersSummary.textContent = state.showFilters ? 'on' : 'off';
   el.filtersBadge.hidden = count === 0;
   el.filtersBadge.textContent = String(count);
-  el.clearFiltersBtn.hidden = count === 0;
+  renderClearFilters();
   el.rankBtn.disabled = !scope; // the overview has no column filters: its # is always 1..N
   el.rankBtn.setAttribute('aria-pressed', String(state.stickyRank));
   el.rankBtn.classList.toggle('is-filtered', state.stickyRank && Boolean(scope));
   el.rankSummary.textContent = state.stickyRank ? 'on' : 'off';
+}
+
+let clearFiltersPill: ClearFiltersPill | null = null;
+
+/** Everything that narrows the shown table: what the pill counts and clearShownFilters() takes out */
+function renderClearFilters(): void {
+  const scope = currentFilterScope();
+  const n = countFilters({
+    catalog: isEtfCatalogTab(state.activeTab),
+    columns: scope ? activeFilterCount(scope) : 0,
+    search: currentQuery(),
+    chips: Object.keys(screener.scr.chips).length,
+  });
+  clearFiltersPill?.update(n, 'Clear Filters', `Clear all ${n} filters`);
 }
 
 /** The second header row sticks right below the first one: tell the CSS how tall the first row is. */
@@ -3753,11 +3769,24 @@ function flushFilter(scope: string, key: string, value: string): void {
   if (filterExpressionFor(scope, key) !== value) setFilter(scope, key, value);
 }
 
-function clearAllFilters(scope: string): void {
+/** Column filters of the shown table and the tab's search; on All ETFs the screener chips too.
+ * Own presets, sort, columns, brands, categories, hide stale, the blacklist and the selection stay */
+function clearShownFilters(): void {
   filterTimers.forEach(timer => clearTimeout(timer));
   filterTimers.clear();
-  state.filters[scope] = {};
-  persistColumnFilters();
+  const scope = currentFilterScope();
+  if (scope) {
+    state.filters[scope] = {};
+    persistColumnFilters();
+  }
+  el.searchInput.value = '';
+  setCurrentQuery('');
+  updateSearchClearBtn();
+  if (isEtfCatalogTab(state.activeTab) && Object.keys(screener.scr.chips).length) {
+    screener.scr.chips = {};
+    screener.changed(); // re-renders the table itself
+    return;
+  }
   renderBusy();
 }
 
@@ -5475,10 +5504,7 @@ function bindEvents(): void {
     lsSet(STICKY_RANK_KEY, String(state.stickyRank));
     renderBusy();
   });
-  el.clearFiltersBtn.addEventListener('click', () => {
-    const scope = currentFilterScope();
-    if (scope) clearAllFilters(scope);
-  });
+  clearFiltersPill = createClearFiltersPill(el.clearFiltersBtn, clearShownFilters);
   el.tableHead.addEventListener('input', (event: any) => {
     const target = event.target;
     if (target && target.dataset && target.dataset.filterCol !== undefined) scheduleFilter(target.dataset.filterScope, target.dataset.filterCol, target.value);
@@ -6095,7 +6121,7 @@ function guideCommonTopics(): Record<string, GuideTopic> {
       id: 'filters',
       title: 'Column filters and types',
       body: [
-        'The row of inputs under the headers filters each column. Filters of different columns add up (AND), the search applies on top, and Copy Tickers and the exports take the filtered rows. Filters: on or off shows or hides that row, Clear filters empties it.',
+        'The row of inputs under the headers filters each column. Filters of different columns add up (AND), the search applies on top, and Copy Tickers and the exports take the filtered rows. Filters: on or off shows or hides that row. The Clear Filters button above the table appears while something narrows it and empties these filters, the search and, on All ETFs, the screener chips.',
         'Inside one filter a space means AND (>10 <50: both hold) and a comma means OR (<10,>50: either holds), so a comma inside a filter is part of it. A leading ! means NOT, ? an empty value and !? a value that is there. Every type lists its examples one a line in the reference below and in the tooltip of its filter.',
         'The badge next to a header is the column type: ABC text, 123 number, % percentage, $ money, D date, DT date and time, T time. It is detected from the cells; a click cycles it, Shift+click goes back to the detected one. Filters and types are remembered in this browser.',
       ],
