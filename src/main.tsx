@@ -3262,16 +3262,15 @@ function isEmptyValue(value: unknown): boolean {
 }
 
 const SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true });
-const HISTORY_DATE_RE = /^\d{1,2}-[A-Za-z]{3}-\d{4}$/;
-
-type SortKeys = { empty: boolean; num: number | null; text: string; dateLike: boolean; date: number };
+type SortKeys = { empty: boolean; num: number | null; text: string; date: number };
 type SortKeyed = SortKeys & { row: any };
 
 /** The comparison keys of one cell, computed once per row (not once per comparison). */
 function sortKeyOf(value: unknown): SortKeys {
-  if (isEmptyValue(value)) return { empty: true, num: null, text: '', dateLike: false, date: NaN };
+  if (isEmptyValue(value)) return { empty: true, num: null, text: '', date: NaN };
   const text = String(value ?? '');
-  return { empty: false, num: numberOrNull(value), text, dateLike: HISTORY_DATE_RE.test(text), date: NaN };
+  const num = numberOrNull(value);
+  return { empty: false, num, text, date: num === null ? parseDatePart(text) : NaN };
 }
 
 /** Generic sort for the small tabs (Watchlist, detail sheets); empty values always sort last. */
@@ -3280,18 +3279,12 @@ function sortRows(rows: any[]): any[] {
   const direction = state.sortDir === 'asc' ? 1 : -1;
   const key = state.sortKey;
   const keyed: SortKeyed[] = new Array(rows.length);
-  let anyDate = false;
-  for (let i = 0; i < rows.length; i++) {
-    keyed[i] = { row: rows[i], ...sortKeyOf(rows[i][key]) };
-    if (keyed[i].dateLike) anyDate = true;
-  }
-  // a pair is compared as dates when either cell looks like "21-Aug-2026" and both parse, so parse every cell, but only in such a column
-  if (anyDate) for (let i = 0; i < keyed.length; i++) if (!keyed[i].empty) keyed[i].date = Date.parse(keyed[i].text.replace(/-/g, ' '));
+  for (let i = 0; i < rows.length; i++) keyed[i] = { row: rows[i], ...sortKeyOf(rows[i][key]) };
   keyed.sort((a, b) => {
     if (a.empty || b.empty) return a.empty && b.empty ? 0 : a.empty ? 1 : -1; // unavailable values last in both directions
     let order: number;
     if (a.num !== null && b.num !== null) order = a.num - b.num;
-    else if ((a.dateLike || b.dateLike) && !Number.isNaN(a.date) && !Number.isNaN(b.date)) order = a.date - b.date; // History dates ("21-Aug-2026") chronologically
+    else if (!Number.isNaN(a.date) && !Number.isNaN(b.date)) order = a.date - b.date; // dates in any of the brands' forms chronologically
     else order = SORT_COLLATOR.compare(a.text, b.text);
     return order * direction;
   });
