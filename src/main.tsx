@@ -1438,7 +1438,7 @@ function buildStore(): Store {
     result.fields.basis[i] = `${BASIS_BADGES[Number.isFinite(basisCls[i]) ? String(basisCls[i]) : 'none'].label} ${basisWords} ${String(metrics.returnsBasis ?? '')}`.toLowerCase();
     result.fields.exchange[i] = String(fund.exchange ?? '').toLowerCase();
     result.search[i] = [
-      fund.ticker, fund.name, brand.brand, brand.repo, category, fund.cusip, fund.isin, fund.exchange, basisWords, closedFundText(fund),
+      fund.ticker, fund.name, brand.brand, brand.repo, category, fund.cusip, fund.isin, fund.exchange, basisWords, fundNameText('', fund),
     ].map(value => String(value ?? '').toLowerCase()).join(' ');
     result.keyIndex.set(result.keys[i], i);
     const clean = sanitizeTicker(fund.ticker);
