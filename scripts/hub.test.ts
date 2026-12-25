@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFeedIndex, feedSymbols, indexText } from './feed-index';
 import { collectFunds, parseBrandFeed } from './criteria-etfs';
+import { brandWarningText, failedHoldingsText, staleFeedDays } from '../src/data-health';
 import { buildEtfCriteria, ETF_CRITERIA_MAX_BYTES, etfCriteriaBudgetWarning, etfCriteriaText } from '../src/etf-criteria';
 
 const html = readFileSync(join(__dirname, '..', 'src', 'index.html'), 'utf8');
@@ -231,5 +232,36 @@ describe('etf criteria file', () => {
     const snap = buildEtfCriteria(funds, null, { method: {}, tax: {} }, feedAt);
     snap.rows[0]![snap.fields.indexOf('brand')] = 'x'.repeat(ETF_CRITERIA_MAX_BYTES);
     expect(() => etfCriteriaText(snap)).toThrow('above the budget');
+  });
+});
+
+describe('old and missing data', () => {
+  const now = Date.parse('2026-12-24T03:00:00Z');
+
+  test('a feed is outdated after 5 days, a long weekend is not', () => {
+    expect(staleFeedDays('2026-12-18T22:53:00Z', now)).toBe(5);
+    expect(staleFeedDays('2026-12-10T03:00:00Z', now)).toBe(14);
+    expect(staleFeedDays('2026-12-19T03:00:00Z', now)).toBe(null);
+    expect(staleFeedDays('2026-12-20T03:00:00Z', now)).toBe(null);
+    expect(staleFeedDays('2026-12-25T03:00:00Z', now)).toBe(null);
+  });
+
+  test('an unknown date is not called old', () => {
+    expect(staleFeedDays(null, now)).toBe(null);
+    expect(staleFeedDays('soon', now)).toBe(null);
+  });
+
+  test('the chip counts unavailable and outdated brands, empty when all is well', () => {
+    expect(brandWarningText(0, 0)).toBe('');
+    expect(brandWarningText(1, 0)).toBe('1 brand unavailable');
+    expect(brandWarningText(0, 1)).toBe('1 brand outdated');
+    expect(brandWarningText(2, 3)).toBe('2 brands unavailable · 3 brands outdated');
+  });
+
+  test('the Watchlist notice names the funds, at most 12 of them', () => {
+    expect(failedHoldingsText(['BND'], 2)).toBe('Holdings of 1 of 2 selected ETFs did not load completely: BND. The numbers below may be too low.');
+    const many = Array.from({ length: 14 }, (_, i) => `F${i + 1}`);
+    expect(failedHoldingsText(many, 20)).toContain('F12 and 2 more.');
+    expect(failedHoldingsText(many, 20)).not.toContain('F13');
   });
 });
