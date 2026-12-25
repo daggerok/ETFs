@@ -20,6 +20,7 @@ import { createScreenerUi, screenerStorageKeys } from 'stocks/src/core/screener-
 import { createI18n, pick as pickText } from 'stocks/src/core/i18n';
 import { createUniverse, etfClasses, EtfClasses, etfRow, Preset, ScreenerRow, Universe } from 'stocks/src/core/screener';
 import { etfMetrics as criteriaMetrics, scoreFund, type EtfMaps } from './etf-criteria';
+import { brandWarningText, failedHoldingsText, STALE_FEED_DAYS, staleFeedDays } from './data-health';
 import { computeScoring, ScoringConfig, ScoringResult, validateScoringConfig, whyText, withScoreMetrics } from 'stocks/src/core/scoring';
 
 // =========================================================================
@@ -343,7 +344,7 @@ const metaInFlight: Map<string, Promise<any>> = new Map();
 const holdingsChains: Map<string, Promise<void>> = new Map();
 const holdingsComplete = new Set<string>();
 const holdingsInFlight = new Set<string>();
-const holdingsFailed = new Set<string>(); // fetch failed: not complete, retried after the fund is selected again
+const holdingsFailed = new Set<string>(); // fetch failed: not complete, loaded again by Retry on the Watchlist or when the fund is selected again
 const metaFailures = new Set<string>();
 let watchlistChunkSig = '';
 let watchlistRenderedCount = 0;
@@ -1498,6 +1499,16 @@ function loadedBrandCount(): number {
   return brandStatus.filter(status => status === 'ok' || status === 'cached').length;
 }
 
+/** Age in days of a brand's feed that stopped updating, else null. A cached feed counts only after its revalidation: before that it is old on every visit. */
+function brandStaleDays(i: number): number | null {
+  if (brandStatus[i] !== 'ok' && !(brandStatus[i] === 'cached' && !state.loading)) return null;
+  return staleFeedDays(brandGeneratedAt[i], Date.now());
+}
+
+function staleFeedText(i: number, days: number): string {
+  return `feed last updated ${new Date(String(brandGeneratedAt[i])).toLocaleString()}, ${days} days ago`;
+}
+
 function renderLoadProgress(): void {
   const failed = brandStatus.map((status, i) => (status === 'error' ? i : -1)).filter(i => i >= 0);
   const cachedOnly = brandStatus.filter(status => status === 'cached').length;
@@ -1514,11 +1525,13 @@ function renderLoadProgress(): void {
     el.loadProgress.textContent = parts.join(' · ');
   }
   el.loadProgress.hidden = !el.loadProgress.textContent;
-  el.brandWarning.hidden = failed.length === 0;
-  if (failed.length) {
-    el.brandWarning.textContent = `${failed.length} brand${failed.length === 1 ? '' : 's'} unavailable`;
-    el.brandWarning.title = failed.map(i => `${BRANDS[i].brand}: ${brandError[i]}`).join('\n');
-  }
+  const outdated = BRANDS.map((_, i) => ({ i, days: brandStaleDays(i) })).filter(item => item.days !== null);
+  el.brandWarning.textContent = brandWarningText(failed.length, outdated.length);
+  el.brandWarning.hidden = !el.brandWarning.textContent;
+  el.brandWarning.title = [
+    ...failed.map(i => `${BRANDS[i].brand}: ${brandError[i]}`),
+    ...outdated.map(item => `${BRANDS[item.i].brand}: ${staleFeedText(item.i, item.days || 0)}`),
+  ].join('\n');
   renderBrandList();
 }
 
@@ -1809,6 +1822,18 @@ async function ensureHoldingsForSelection(): Promise<void> {
     renderTabs();
     if (state.activeTab === 'watchlist') renderWatchlistTable();
   }
+}
+
+function failedSelectedKeys(): string[] {
+  return selectedKeys().filter(key => holdingsFailed.has(key));
+}
+
+/** Retry on the Watchlist: every failed fund goes on from the page that failed. */
+function retryFailedHoldings(): void {
+  holdingsFailed.clear();
+  void ensureHoldingsForSelection();
+  renderTabs();
+  renderWatchlistTable();
 }
 
 function scheduleWatchlistRefresh(): void {
@@ -2449,12 +2474,14 @@ function brandDropdownItems(): DropdownItem[] {
     const remoteBadge = API_MODE === 'local' && remoteFallback.has(brand.repo)
       ? '<span class="text-[0.65rem] px-1.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700/50" title="Sibling folder not found locally; served from GitHub Pages">remote</span>'
       : '';
+    const staleDays = brandStaleDays(i);
+    const staleBadge = staleDays === null ? '' : `<span class="ui-badge is-warn" title="${escapeHtml(`${brand.brand}: ${staleFeedText(i, staleDays)}`)}">${staleDays} d old</span>`;
     return {
       id: brand.repo,
       label: brand.brand,
       count: brandFunds[i].length,
       selected: !state.hiddenBrands.has(brand.repo),
-      badges: remoteBadge + badge,
+      badges: remoteBadge + staleBadge + badge,
     };
   });
 }
@@ -2520,6 +2547,7 @@ function applyColumnSelection(selected: Set<string>): void {
 function renderBrandList(): void {
   const sig = [
     brandStatus.join(','), brandFunds.map(list => list.length).join(','), hiddenBrandsSig(), [...remoteFallback].join(','),
+    BRANDS.map((_, i) => brandStaleDays(i) ?? '').join(','),
   ].join('|');
   if (sig === brandListSig) return;
   brandListSig = sig;
@@ -4324,6 +4352,13 @@ function fundChip(key: string): string {
   return `<a href="javascript:void(0)" data-activate-fund="${escapeHtml(key)}" title="Open ${escapeHtml(ticker)} (${escapeHtml(brand ? brand.brand : keyRepo(key))}) detail tabs" class="ui-badge is-accent font-mono hover:underline">${escapeHtml(ticker)}</a>`;
 }
 
+/** First row of the Watchlist while holdings of some selected funds are missing: which funds, and Retry. */
+function failedHoldingsRow(failed: string[], selectedCount: number): string {
+  if (!failed.length) return '';
+  const text = failedHoldingsText(failed.map(keyTicker).sort(collator.compare), selectedCount);
+  return `<tr id="watchlist-failed-row"><td colspan="8" class="py-2.5 px-4 text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20"><div class="sticky left-4 flex flex-wrap items-center gap-3 w-fit max-w-[min(80vw,64rem)]" role="status"><span class="min-w-0 whitespace-normal">${escapeHtml(text)}</span><button type="button" data-retry-holdings class="ui-btn shrink-0">Retry</button></div></td></tr>`;
+}
+
 function renderWatchlistTable(): void {
   const rows = getVisibleWatchlistRows();
   const signature = watchlistChunkSignature(rows);
@@ -4335,6 +4370,8 @@ function renderWatchlistTable(): void {
   const hasMore = rows.length > visibleRows.length;
   const selectedCount = selectedKeys().length;
   const loading = selectedCount > 0 && isHoldingsLoading();
+  const failed = failedSelectedKeys();
+  const failedRow = failedHoldingsRow(failed, selectedCount);
 
   el.tableHead.innerHTML = gridHeadHtml('watchlist', WATCHLIST_COLS);
   bindSortHeaders();
@@ -4342,13 +4379,13 @@ function renderWatchlistTable(): void {
   if (!selectedCount) {
     el.tableBody.innerHTML = `<tr><td colspan="8" class="py-12 text-center text-slate-400 dark:text-slate-500">${state.loading ? 'Loading brand feeds…' : 'Select ETFs (of any brands) in All ETFs to build the aggregated Watchlist.'}</td></tr>`;
   } else if (!rows.length) {
-    el.tableBody.innerHTML = `<tr><td colspan="8" class="py-12 text-center text-slate-400 dark:text-slate-500">${
+    el.tableBody.innerHTML = `${failedRow}<tr><td colspan="8" class="py-12 text-center text-slate-400 dark:text-slate-500">${
       loading
         ? `Loading holdings of ${selectedCount} selected ETF${selectedCount === 1 ? '' : 's'}…`
         : 'Holdings data is not available for the selected ETFs.'
     }${currentQuery() || activeFilterCount('watchlist') ? ' No rows match your search and filters.' : ''}</td></tr>`;
   } else {
-    let html = visibleRows.map((row, index) => `
+    let html = failedRow + visibleRows.map((row, index) => `
       <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition border-b border-slate-100 dark:border-slate-700/30">
         <td class="py-2.5 px-4 text-slate-400 dark:text-slate-500 text-xs text-center font-mono">${gridRowNumber(row, index)}</td>
         <td class="watchlist-sticky-col watchlist-sticky-ticker py-2.5 px-4 font-mono font-semibold text-blue-600 dark:text-blue-400">${escapeHtml(row.symbol)}</td>
@@ -4722,12 +4759,13 @@ function renderSubtitleDetails(text?: string): void {
     ? `read from each brand's GitHub Pages (${GITHUB_PAGES_ORIGIN}&lt;Repo&gt;/api/&lt;slug&gt;/)`
     : 'read from the sibling folders next to this page (./&lt;Repo&gt;/api/&lt;slug&gt;/), falling back to GitHub Pages per brand when a folder is missing';
   const brandLinks = BRANDS.map((brand, i) => {
-    const mark = brandStatus[i] === 'error' ? ' (unavailable)' : '';
+    const staleDays = brandStaleDays(i);
+    const mark = brandStatus[i] === 'error' ? ' (unavailable)' : staleDays !== null ? ` (${escapeHtml(staleFeedText(i, staleDays))})` : '';
     return `<a href="${GITHUB_PAGES_ORIGIN}${encodeURIComponent(brand.repo)}/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline" title="${escapeHtml(brand.brand)} app (GitHub Pages)">${escapeHtml(brand.brand)}</a>${mark} <a href="https://github.com/daggerok/${encodeURIComponent(brand.repo)}" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:underline" title="${escapeHtml(brand.repo)} repository">[repo]</a>`;
   }).join(' · ');
   el.subtitle.innerHTML = `
     <span class="block sm:inline">${escapeHtml(contextText)}${selectionItem}</span>
-    <span class="block sm:inline">· ${total.toLocaleString('en-US')} ETFs from ${loadedBrandCount()} of ${BRANDS.length} brands${generated ? ` · feeds updated ${escapeHtml(generated)}` : ''}. Data: public static feeds of the sibling repositories, ${modeText}, generated from the issuers' public pages, SEC EDGAR and Yahoo Finance. Independent, unofficial tool; not affiliated with any issuer.</span>
+    <span class="block sm:inline">· ${total.toLocaleString('en-US')} ETFs from ${loadedBrandCount()} of ${BRANDS.length} brands${generated ? ` · newest feed updated ${escapeHtml(generated)}` : ''}. Data: public static feeds of the sibling repositories, ${modeText}, generated from the issuers' public pages, SEC EDGAR and Yahoo Finance. Independent, unofficial tool; not affiliated with any issuer.</span>
     <span class="block mt-2">${brandLinks}</span>
   `;
   el.subtitle.querySelectorAll('a[data-activate-fund]').forEach((link: any) => {
@@ -5525,7 +5563,8 @@ function bindEvents(): void {
       activateFund(link.dataset.activateFund || '');
       return;
     }
-    if (target.closest('#watchlist-more-row')) growWatchlistChunk();
+    if (target.closest('button[data-retry-holdings]')) retryFailedHoldings();
+    else if (target.closest('#watchlist-more-row')) growWatchlistChunk();
     else if (target.closest('#catalog-more-row')) growCatalogChunk();
     else if (target.closest('#sheet-more-row')) growSheetChunk();
   });
@@ -6252,7 +6291,7 @@ function guideTopics(): GuideTopic[] {
       title: 'Selected funds and their tabs',
       body: [
         `Tick Use on a row to select a fund; funds of different brands mix freely and the selection is remembered. The first panel then shows Watchlist and the tabs of the active fund: ${DETAIL_TABS.map(tab => tab.label).join(', ')}, loaded from the fund's own brand.`,
-        'Watchlist merges the holdings of every selected fund by security (CUSIP, ISIN, FIGI or SEDOL, else ticker and name, never by ticker alone): # ETFs counts the funds that hold it, Weight Sum adds their weights, Max Weight is the largest one.',
+        'Watchlist merges the holdings of every selected fund by security (CUSIP, ISIN, FIGI or SEDOL, else ticker and name, never by ticker alone): # ETFs counts the funds that hold it, Weight Sum adds their weights, Max Weight is the largest one. When holdings of a fund did not load, the first row names the fund and Retry loads it again.',
         'The count chip on the right says how many funds the table shows. On wide screens the line next to the title names the selected funds.',
       ],
     },
@@ -6263,6 +6302,7 @@ function guideTopics(): GuideTopic[] {
         `The hub has no data of its own: it reads the published feed (api/<feed>/index.json and per-fund files) of each brand repository, ${loaded} of ${BRANDS.length} loaded now. A brand that fails gets a warning chip, everything else keeps working.`,
         `${stamps.length ? `The loaded feeds were generated between ${when(stamps[0])} and ${when(stamps[stamps.length - 1])} (your time). ` : ''}Each brand's data workflow refreshes its feed several times every workday at its own minutes (New York time, listed in that brand's Guide), so the brands sharing a source never all ask it at once; a copy kept in this browser (IndexedDB) paints the first view and is checked against the feed on every load.`,
         'Return As Of is the date a fund\'s returns are calculated as of, As Of the date of its NAV and net assets; Source says whether the returns are the issuer\'s official NAV returns or derived from price history.',
+        `A brand whose feed is older than ${STALE_FEED_DAYS} days gets a badge with its age in the Brands list and is counted as outdated in the chip next to the title: its updates stopped, the page shows the last published data.`,
       ],
     },
     {

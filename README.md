@@ -39,7 +39,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Scores: Entry Score and Dividend Score as percentiles inside the fund category, with a Why column
 - `Columns` menu to show or hide columns
 - Sticky `#` rank that survives filtering
-- Brands whose feed fails are marked, the rest keeps working
+- Brands whose feed fails, or was last updated more than 5 days ago, are marked, the rest keeps working
 
 **Search and filters**
 - Search over ticker, name, brand, category, returns basis and exchange, with `brand:`, `category:`, `ticker:` and `basis:` prefixes and suggestions
@@ -59,7 +59,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 
 **Watchlist and detail tabs**
 - Funds of any brand in one Watchlist, kept in the browser
-- Holdings aggregated by security across the selected funds, with how many funds hold each
+- Holdings aggregated by security across the selected funds, with how many funds hold each; funds whose holdings did not load are named, with a Retry button
 - Closed funds keep their row with a `Closed` badge and a link to the notice
 - Overview, Holdings, History and Distributions tabs per fund
 
@@ -92,7 +92,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 - Оценки: Entry Score и Dividend Score как процентили внутри категории фонда, колонка Why
 - Меню `Columns` для показа и скрытия колонок
 - Закреплённый ранг `#`, который не сбивается фильтрами
-- Бренды с недоступной лентой помечены, остальные работают
+- Бренды с недоступной лентой или с лентой старше 5 дней помечены, остальные работают
 
 **Поиск и фильтры**
 - Поиск по тикеру, названию, бренду, категории, базе доходности и бирже, с префиксами `brand:`, `category:`, `ticker:`, `basis:` и подсказками
@@ -112,7 +112,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 
 **Watchlist и вкладки фонда**
 - Фонды любых брендов в одном Watchlist, хранится в браузере
-- Позиции складываются по бумаге по всем выбранным фондам, видно, сколько фондов её держат
+- Позиции складываются по бумаге по всем выбранным фондам, видно, сколько фондов её держат; фонды, чьи позиции не загрузились, названы, рядом кнопка Retry
 - Закрытые фонды остаются в списке с меткой `Closed` и ссылкой на уведомление
 - Вкладки Overview, Holdings, History и Distributions у каждого фонда
 
