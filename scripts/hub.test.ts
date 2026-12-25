@@ -1,10 +1,11 @@
 /// <reference types="node" />
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFeedIndex, feedSymbols, indexText } from './feed-index';
 import { collectFunds, parseBrandFeed } from './criteria-etfs';
+import { fetchFeed } from './fetch-feed';
 import { brandWarningText, failedHoldingsText, staleFeedDays } from '../src/data-health';
 import { buildEtfCriteria, ETF_CRITERIA_MAX_BYTES, etfCriteriaBudgetWarning, etfCriteriaText } from '../src/etf-criteria';
 
@@ -142,6 +143,14 @@ describe('date sorting', () => {
     return sortRows(values.map((value) => ({ Date: value }))).map((row) => String(row.Date));
   };
 
+  test('the ETFs of a Watchlist row sort by the tickers shown, not by the hidden brand', () => {
+    const source = new Bun.Transpiler({ loader: 'ts' }).transformSync([cut('const DASH =', '\n'), cut('function numberOrNull', 'function numberCell'), cut('function keyTicker', 'function keyRepo'),
+      cut('const MONTH_ABBR', 'const MAGNITUDES'), cut('function monthFromName', '/** Time of day'), cut('function isEmptyValue', 'function sortHeader')].join('\n'));
+    const sortRows: (rows: Array<{ funds: string[] }>) => Array<{ funds: string[] }> = new Function('state', `${source}; return sortRows;`)({ sortKey: 'funds', sortDir: 'asc' });
+    const rows = [['ARK:PRNT'], ['iShares:AAXJ'], ['SPDR:SPY'], ['Vanguard:BND']].map((funds) => ({ funds }));
+    expect(sortRows(rows).map((row) => row.funds[0]!.split(':')[1])).toEqual(['AAXJ', 'BND', 'PRNT', 'SPY']);
+  });
+
   // oldest first in every list
   const forms: Array<[string, string[]]> = [
     ['Dec 22 2026', ['Sep 30 2024', 'Sep 30 2025', 'Dec 1 2025', 'Apr 2 2026']],
@@ -221,6 +230,15 @@ describe('etf criteria file', () => {
     expect(JSON.parse(etfCriteriaText(snap)).rows.length).toBe(3);
   });
 
+  test('closed and delisted funds are left out, an open fund of another brand takes the ticker', () => {
+    const { funds, feedAt } = collectFunds(brands, {
+      Alpha: parseBrandFeed({ generatedAt: '2026-12-01T00:00:00Z', funds: [{ ticker: 'DEMO', status: 'closed', closedDate: '2026-10-16' }, { ticker: 'DEMO2', status: 'delisted' }, { ticker: 'DEMO3', status: 'active' }] }),
+      Beta: parseBrandFeed({ generatedAt: '2026-12-02T00:00:00Z', funds: [{ ticker: 'DEMO', name: 'Demo Fund' }] }),
+    });
+    const snap = buildEtfCriteria(funds, null, { method: {}, tax: {} }, feedAt);
+    expect(snap.rows.map((r) => [r[0], r[snap.fields.indexOf('brand')]])).toEqual([['DEMO3', 'Alpha'], ['DEMO', 'Beta']]);
+  });
+
   test('a warning from 90% of the budget', () => {
     const from = Math.ceil(ETF_CRITERIA_MAX_BYTES * 0.9);
     expect(etfCriteriaBudgetWarning(from - 1)).toBeNull();
@@ -232,6 +250,36 @@ describe('etf criteria file', () => {
     const snap = buildEtfCriteria(funds, null, { method: {}, tax: {} }, feedAt);
     snap.rows[0]![snap.fields.indexOf('brand')] = 'x'.repeat(ETF_CRITERIA_MAX_BYTES);
     expect(() => etfCriteriaText(snap)).toThrow('above the budget');
+  });
+});
+
+// A brand that fails to answer once must not drop out of the published files
+describe('feed reads of the build', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => { globalThis.fetch = realFetch; });
+  const answers = (list: Array<() => Response>): (() => number) => {
+    let calls = 0;
+    globalThis.fetch = (async () => list[Math.min(calls++, list.length - 1)]!()) as unknown as typeof fetch;
+    return () => calls;
+  };
+  const good = () => new Response('{"funds":[{"ticker":"DEMO"}]}');
+  const down = () => { throw new Error('timeout'); };
+
+  test('a failed read is repeated: an error, a 503, an html page', async () => {
+    const calls = answers([down, () => new Response('', { status: 503 }), good]);
+    expect((await fetchFeed('https://example.com/a', parseBrandFeed, [0, 0]))?.funds.length).toBe(1);
+    expect(calls()).toBe(3);
+    answers([() => new Response('<html>'), good]);
+    expect(await fetchFeed('https://example.com/a', parseBrandFeed, [0, 0])).not.toBeNull();
+  });
+
+  test('null after the last read, one read when the first is good', async () => {
+    const failed = answers([down]);
+    expect(await fetchFeed('https://example.com/a', parseBrandFeed, [0, 0])).toBeNull();
+    expect(failed()).toBe(3);
+    const calls = answers([good]);
+    await fetchFeed('https://example.com/a', parseBrandFeed, [0, 0]);
+    expect(calls()).toBe(1);
   });
 });
 

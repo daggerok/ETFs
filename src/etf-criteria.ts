@@ -25,6 +25,9 @@ export type MethodMap = Record<string, { class: string; status: string; source: 
 export type TaxMap = Record<string, { taxForm: '1099' | 'k1' | 'unknown'; status: string; source: string }>;
 export type EtfMaps = { method: MethodMap; tax: TaxMap };
 
+/** A fund that no longer trades under this ticker (liquidated, delisted or moved to another issuer): it keeps its last data, takes no score and passes no screen */
+export const isClosedFund = (fund: Fund): boolean => fund.status === 'closed' || fund.status === 'delisted';
+
 const num = (v: unknown): number | null => (typeof v === 'number' && isFinite(v) ? v : null);
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const ticker = (v: unknown): string => String(v ?? '').trim().toUpperCase().replace(/\./g, '-');
@@ -86,13 +89,13 @@ const raw = (v: unknown): number | string | boolean | null => (typeof v === 'num
 export type FeedFund = { repo: string; fund: Fund };
 export type EtfSnapshotOptions = { priceAsOf?: string | null; allowDrafts?: boolean };
 
-/** One row per ticker, the first brand of the list wins; every row has as many cells as `fields`. `now` is the feed clock, the same feeds give the same text */
+/** One row per open fund (isClosedFund rows are left out), the first brand of a ticker wins; every row has as many cells as `fields`. `now` is the feed clock, the same feeds give the same text */
 export function buildEtfCriteria(funds: readonly FeedFund[], classes: EtfClasses | null, maps: EtfMaps, now: string, options: EtfSnapshotOptions = {}): CriteriaSnapshot {
   const rows: CriteriaRow[] = [];
   const seen = new Set<string>();
   funds.forEach(({ repo, fund }) => {
     const t = ticker(fund.ticker);
-    if (!t || seen.has(t)) return;
+    if (!t || seen.has(t) || isClosedFund(fund)) return;
     seen.add(t);
     const input = etfInput(fund, classes, maps, options.allowDrafts === true);
     const r = scoreEtf(input, BUY_CONFIG);

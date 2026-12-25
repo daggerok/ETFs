@@ -6,12 +6,8 @@
  * It fetches the public static feeds (api/<slug>/**) of the 29 sibling
  * repositories at runtime, normalizes them into compact typed arrays and
  * offers the same columns, Watchlist aggregation and detail tabs as a
- * sibling app, over the union of all brands. No build step, no bundler.
- *
- * Babel standalone note: the inline pipeline strips type annotations, but it
- * does not accept every TypeScript-only expression. Follow the sibling dev
- * style: plain `byId()` instead of DOM casts, no `as` casts, no non-null
- * `!`, no interfaces or enums.
+ * sibling app, over the union of all brands. Parcel bundles it from
+ * src/index.html (package.json scripts `serve` and `build`).
  */
 
 // The ETF screener (owner 2026-11-16: "on etfs only etfs"): panel, engine, presets and scoring come from the Stocks core as a git
@@ -21,7 +17,7 @@ import { countFilters } from './clear-filters/count';
 import { ClearFiltersPill, createClearFiltersPill } from './clear-filters/pill';
 import { createI18n, pick as pickText } from 'stocks/src/core/i18n';
 import { createUniverse, etfClasses, EtfClasses, etfRow, Preset, ScreenerRow, Universe } from 'stocks/src/core/screener';
-import { etfMetrics as criteriaMetrics, scoreFund, type EtfMaps } from './etf-criteria';
+import { etfMetrics as criteriaMetrics, isClosedFund, scoreFund, type EtfMaps } from './etf-criteria';
 import { brandWarningText, failedHoldingsText, STALE_FEED_DAYS, staleFeedDays } from './data-health';
 import { computeScoring, ScoringConfig, ScoringResult, validateScoringConfig, whyText, withScoreMetrics } from 'stocks/src/core/scoring';
 
@@ -168,11 +164,11 @@ const COLUMN_TOOLTIPS: Record<string, string> = {
   'CAGR 3Y': 'CAGR 3Y - annualized total return over 3 years.',
   'CAGR 5Y': 'CAGR 5Y - annualized total return over 5 years.',
   'CAGR 10Y': 'CAGR 10Y - annualized total return over 10 years.',
-  'Entry Score': 'Entry point score 0-100 (Stocks core scoring): drop from the 52-week high and the all-time high, 52-week range position, sigma from the 60-day mean; a percentile inside the fund category over all 29 brands (all ETFs when the category is small). Higher = a better entry point.',
+  'Entry Score': 'Entry point score 0-100 (Stocks core scoring): drop from the 52-week high and the all-time high, 52-week range position, sigma from the 60-day mean; a percentile inside the fund category over all 29 brands (all ETFs when the category is small). Higher = a better entry point. A closed fund has none.',
   'Dividend Score': 'Dividend score 0-100 (Stocks core scoring): payment streak, no cuts in 10 years, 5-year dividend growth, yield; a percentile inside the fund category over all 29 brands. Payers only, a dash for a fund without dividends.',
   Why: 'Why the fund got its scores and status: archetype, the status rule and the notes of the scoring config (Stocks core). Sorts by the total score behind it. Hover a cell for the full text.',
   'SI Ann.': 'Since-inception annualized total return (blank when the issuer publishes none and the available history is insufficient).',
-  Source: 'Source of the returns (metrics.returnsBasis). NAV = official issuer NAV total returns; mixed = official with gaps derived or estimated; derived = computed from price or NAV history (an estimate, not a standardized figure); n/a = unavailable. Hover a badge for the full text.',
+  Source: 'Source of the returns (metrics.returnsBasis). NAV = official issuer NAV total returns; market = official issuer total returns at market price; mixed = official with gaps derived or estimated; derived = computed from price or NAV history (an estimate, not a standardized figure); n/a = unavailable. Hover a badge for the full text.',
   'Return As Of': 'performanceAsOf - the date the returns are calculated as of (issuer table date, or the last price date for derived returns). Not the NAV date. A dash means unknown.',
   Inception: 'Fund inception date.',
   Exchange: 'Primary listing exchange.',
@@ -319,7 +315,7 @@ type Store = {
   brandIdx: Uint8Array;
   catId: Uint16Array;
   categories: string[];
-  basisCls: Float64Array; // 1 official, 2 mixed, 3 derived, NaN none
+  basisCls: Float64Array; // classifyBasis: 1 official NAV, 2 official market price, 3 mixed, 4 derived, NaN none
   num: Record<string, Float64Array>;
   ticker: string[];
   name: string[];
@@ -578,6 +574,8 @@ function normalizeSearchText(value: string): string {
 
 function parseDateTs(value: unknown): number {
   if (typeof value !== 'string' || !/\d/.test(value)) return NaN;
+  const day = parseDatePart(value); // UTC midnight, as the date filters compare; Date.parse reads `Dec 22 2026` as local midnight
+  if (Number.isFinite(day)) return day;
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? NaN : parsed;
 }
@@ -642,11 +640,11 @@ function downloadText(text: string, fileName: string, mime: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10000); // revoking at once can abort the download in Safari and Firefox
 }
 
-const PLAIN_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?%?$/i;
+const PLAIN_NUMBER = /^[+-]?[$€£¥]?(\d[\d,]*\.?\d*|\.\d+)(e[+-]?\d+)?%?$/i; // -5, -1,234.50, -$1,234.50, -9.28E-7, +1.2%
 
-/** Spreadsheet formula injection guard: a text cell that starts with = + - @ TAB or CR gets a leading apostrophe (plain numbers are left alone). */
+/** Spreadsheet formula injection guard: a text cell that starts with = + - @ TAB or CR gets a leading apostrophe (plain numbers and the lone dash of an empty cell are left alone). */
 function neutralizeFormula(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
+  return /^[=+\-@\t\r]/.test(value) && value !== '-' && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
 }
 
 function toCsv(rows: string[][]): string {
@@ -664,7 +662,7 @@ function txtCell(cell: unknown): string {
 }
 
 function exportFileName(scope: string, extension: string): string {
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = new Date(wallClockNow()).toISOString().slice(0, 10); // the day of the browser clock
   return `etfs-hub-${scope.toLowerCase().replace(/\s+/g, '-')}-${stamp}.${extension}`;
 }
 
@@ -924,20 +922,21 @@ function parseTemporal(raw: string): Temporal | null {
 
 type Magnitude = { value: number; decimals: number; scale: number; percent: boolean; currency: boolean };
 
-/** $1,234.50, (12.5), -3.2%, 5B, +1.2 pp, 12x: the number with the precision and the unit it was written with. */
+/** $1,234.50, (12.5), -3.2%, 5B, +1.2 pp, 12x, 9.28E-7: the number with the precision and the unit it was written with. */
 function parseMagnitude(raw: string): Magnitude | null {
   let text = raw.trim();
   let negative = false;
   const paren = /^\((.*)\)$/.exec(text);
   if (paren) { negative = true; text = paren[1].trim(); }
-  const m = /^([+-]?)\s*([$€£¥]?)\s*([+-]?)\s*(\d[\d,]*(?:\.\d*)?|\.\d+)\s*([kmbtKMBT])?\s*(%|pp|bp|x)?$/.exec(text);
+  // scientific notation has one digit before the point and a short exponent, so a CUSIP such as 03783E100 stays text
+  const m = /^([+-]?)\s*([$€£¥]?)\s*([+-]?)\s*(?:(\d(?:\.\d+)?)e([+-]?\d{1,2})|(\d[\d,]*(?:\.\d*)?|\.\d+)\s*([kmbt])?)\s*(%|pp|bp|x)?$/i.exec(text);
   if (!m) return null;
   if (m[1] === '-' || m[3] === '-') negative = !negative;
-  const digits = m[4].replace(/,/g, '');
-  const scale = m[5] ? MAGNITUDES[m[5].toLowerCase()] : 1;
-  const value = Number(digits) * scale;
+  const digits = m[4] ?? m[6].replace(/,/g, '');
+  const scale = m[5] ? 10 ** Number(m[5]) : m[7] ? MAGNITUDES[m[7].toLowerCase()] : 1;
+  const value = m[5] ? Number(`${digits}e${m[5]}`) : Number(digits) * scale;
   if (!Number.isFinite(value)) return null;
-  return { value: negative ? -value : value, decimals: digits.includes('.') ? digits.length - digits.indexOf('.') - 1 : 0, scale, percent: m[6] === '%', currency: m[2] !== '' };
+  return { value: negative ? -value : value, decimals: digits.includes('.') ? digits.length - digits.indexOf('.') - 1 : 0, scale, percent: m[8] === '%', currency: m[2] !== '' };
 }
 
 /** The sortable and filterable number behind a cell text for its column type; NaN when there is none. */
@@ -1039,6 +1038,25 @@ function startOfUtcDay(ms: number): number {
   return Math.floor(ms / FILTER_DAY_MS) * FILTER_DAY_MS;
 }
 
+/**
+ * The wall clock of the browser as UTC milliseconds, the way a written date or time is read: at 20:30 in New York the
+ * words today, yesterday and now mean the New York day and hour, not the UTC ones (already tomorrow there)
+ */
+function wallClockNow(at: Date = new Date()): number {
+  return at.getTime() - at.getTimezoneOffset() * 60000;
+}
+
+/** A UTC midnight moved by whole months; a day the month does not have is its last day (March 31 minus 1 month is February 28). */
+function shiftMonths(ms: number, months: number): number {
+  const date = new Date(ms);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+  return date.getTime();
+}
+
 /** A written date or time as the half-open interval [lo, hi) it denotes (2024 is the whole year); null when it is not valid for the column type. */
 function temporalInterval(text: string, type: ColType, now: number): Interval | null {
   const word = text.trim().toLowerCase();
@@ -1056,12 +1074,8 @@ function temporalInterval(text: string, type: ColType, now: number): Interval | 
   const relative = /^([+-]?)(\d+)\s*([dwmy])$/.exec(word);
   if (relative) {
     const amount = (relative[1] === '-' ? -1 : 1) * Number(relative[2]);
-    const base = new Date(today);
-    if (relative[3] === 'd') base.setUTCDate(base.getUTCDate() + amount);
-    else if (relative[3] === 'w') base.setUTCDate(base.getUTCDate() + amount * 7);
-    else if (relative[3] === 'm') base.setUTCMonth(base.getUTCMonth() + amount);
-    else base.setUTCFullYear(base.getUTCFullYear() + amount);
-    const lo = base.getTime();
+    const unit = relative[3];
+    const lo = unit === 'd' ? today + amount * FILTER_DAY_MS : unit === 'w' ? today + amount * 7 * FILTER_DAY_MS : shiftMonths(today, unit === 'm' ? amount : amount * 12);
     return { lo, hi: lo + FILTER_DAY_MS };
   }
   let m = /^(\d{4})$/.exec(word);
@@ -1097,7 +1111,8 @@ function compileCondition(token: FilterToken, type: ColType, now: number): Condi
   if (!token.quoted && !token.regex && token.op === '' && text === '?') return { kind: 'empty', neg: token.neg };
   if (type === 'string') {
     if (token.regex) {
-      try { return { kind: 'text', mode: 'regex', value: text, re: new RegExp(text, token.flags === '' ? 'i' : token.flags), neg: token.neg }; } catch { return `invalid regular expression /${text}/`; }
+      const flags = token.flags.replace(/[gy]/g, ''); // g and y keep a position between cells and skip matches
+      try { return { kind: 'text', mode: 'regex', value: text, re: new RegExp(text, flags === '' ? 'i' : flags), neg: token.neg }; } catch { return `invalid regular expression /${text}/`; }
     }
     const lower = text.toLowerCase();
     if (token.op === '=' || token.op === '==') return { kind: 'text', mode: 'exact', value: lower, re: null, neg: token.neg };
@@ -1168,7 +1183,7 @@ function evalCondition(condition: Condition, type: ColType, num: number, text: s
 }
 
 /** Compiles a filter expression for a column type. `text` passed to test() must be lower-case; `num` is NaN when unavailable. Null for an empty expression. */
-function compileFilter(input: string, type: ColType, now: number = Date.now()): CompiledFilter | null {
+function compileFilter(input: string, type: ColType, now: number = wallClockNow()): CompiledFilter | null {
   if (input.trim() === '') return null;
   const groups = tokenizeFilter(input);
   if (!groups.length) return null;
@@ -1292,28 +1307,31 @@ function cacheKey(brandIndex: number): string {
 }
 
 /**
- * returnsBasis class: 1 official, 2 mixed (official with gaps filled from Yahoo or estimates),
- * 3 derived/estimate (not official), NaN none. Texts that merely NEGATE a source ("no Yahoo or
- * market-price estimates", "not derived from Yahoo", "Yahoo ... is not used") do not count as
- * gap filling, and exact math on official figures ("derived from the published annualized
- * values") stays official.
+ * returnsBasis class: 1 official NAV, 2 official at market price, 3 mixed (official with gaps
+ * filled from Yahoo or estimates), 4 derived/estimate (not official), NaN none. Texts that merely
+ * NEGATE a source ("no Yahoo or market-price estimates", "not derived from Yahoo", "Yahoo ... is
+ * not used", "stay null and are never estimated") do not count as gap filling, and exact math on
+ * official figures ("derived from the published annualized values") stays official.
  */
 function classifyBasis(text: unknown): number {
   const t = String(text ?? '').trim().toLowerCase();
   if (!t || t === 'unavailable' || t === '-' || t.startsWith('none')) return NaN;
-  if (!/^(last published )?official/.test(t)) return 3;
+  if (!/^(last published )?official/.test(t)) return 4;
   const positive = t
     .replace(/\bnot derived from yahoo[^;]*/g, '')
     .replace(/\byahoo[^;]*\bis not used[^;]*/g, '')
-    .replace(/\bno yahoo[^;]*/g, '');
-  return /(filled|missing|omits|where published|yahoo|estimat|does not publish|did not publish)/.test(positive) ? 2 : 1;
+    .replace(/\bno yahoo[^;]*/g, '')
+    .replace(/[^;]*\bstay null and are never estimated\b[^;]*/g, '');
+  if (/(filled|missing|omits|where published|yahoo|estimat|does not publish|did not publish)/.test(positive)) return 3;
+  return /\bmarket[- ]price\b/.test(positive) ? 2 : 1;
 }
 
 /** Plain-language words of the returns basis, so a search for "official" or "estimate" finds those funds. */
 function basisSearchWords(cls: number): string {
   if (cls === 1) return 'official';
-  if (cls === 2) return 'official derived estimate mixed';
-  if (cls === 3) return 'derived estimate';
+  if (cls === 2) return 'official market price';
+  if (cls === 3) return 'official derived estimate mixed';
+  if (cls === 4) return 'derived estimate';
   return '';
 }
 
@@ -2064,7 +2082,7 @@ type ActiveFilter = { col: CatalogColumn; type: ColType; test: (num: number, tex
 let catalogFilterCache: { sig: string; list: ActiveFilter[] } | null = null;
 
 function catalogFilterSig(): string {
-  return [store ? store.version : 0, JSON.stringify(state.filters.catalog || {}), JSON.stringify(state.typeOverrides.catalog || {}), Math.floor(Date.now() / DAY_MS)].join('|');
+  return [store ? store.version : 0, JSON.stringify(state.filters.catalog || {}), JSON.stringify(state.typeOverrides.catalog || {}), startOfUtcDay(wallClockNow())].join('|');
 }
 
 /** Compiled filters of the catalog columns; an expression that does not parse is ignored (the input shows the error). */
@@ -2091,7 +2109,7 @@ function filterCatalogIds(): number[] {
   const terms = parseSearchTerms(catalogQuery());
   const catAllowed = state.hiddenCategories.size ? Uint8Array.from(s.categories, (name: string) => (state.hiddenCategories.has(name) ? 0 : 1)) : null;
   const staleCut = Date.now() - state.staleDays * DAY_MS;
-  const mask = screener.screenMask(); // rows that pass the chosen screener chips, null when none is chosen
+  const mask = storeScreenMask(); // rows that pass the chosen screener chips, null when none is chosen
   const out: number[] = [];
   for (let i = 0; i < s.n; i++) {
     if (mask && mask[i] !== 1) continue;
@@ -3295,8 +3313,9 @@ const SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true });
 type SortKeys = { empty: boolean; num: number | null; text: string; date: number };
 type SortKeyed = SortKeys & { row: any };
 
-/** The comparison keys of one cell, computed once per row (not once per comparison). */
-function sortKeyOf(value: unknown): SortKeys {
+/** The comparison keys of one cell, computed once per row (not once per comparison). The ETFs of a Watchlist row (fund keys `brand:ticker`) sort by the tickers the cell shows. */
+function sortKeyOf(cell: unknown): SortKeys {
+  const value = Array.isArray(cell) ? cell.map(keyTicker).join(', ') : cell;
   if (isEmptyValue(value)) return { empty: true, num: null, text: '', date: NaN };
   const text = String(value ?? '');
   const num = numberOrNull(value);
@@ -3397,8 +3416,9 @@ function bindSelectAllCheckbox(): void {
 
 const BASIS_BADGES: Record<string, { label: string; cls: string }> = {
   '1': { label: 'NAV', cls: 'src-official' },
-  '2': { label: 'mixed', cls: 'src-mixed' },
-  '3': { label: 'derived', cls: 'src-estimate' },
+  '2': { label: 'market', cls: 'src-official' },
+  '3': { label: 'mixed', cls: 'src-mixed' },
+  '4': { label: 'derived', cls: 'src-estimate' },
   none: { label: 'n/a', cls: 'src-none' },
 };
 
@@ -4227,21 +4247,22 @@ function watchlistTickers(rows: Array<{ ticker: string }>): string[] {
 // ---- closed funds (Q21): index rows with `status: closed`, `closedDate` and `closedSource` stay listed with a badge ----
 // A fund that left the issuer and trades on under another ticker also carries `renamedTo`: it is not called closed or liquidated.
 
-/** `Closed <date>` for a closed fund's index row, `Now <ticker> since <date>` for a renamed one, '' for any other fund. */
+/** `Closed <date>` for a closed fund's index row, `Delisted` for a delisted one, `Now <ticker> since <date>` for a renamed one, '' for any other fund. */
 function closedFundText(fund: Record<string, unknown> | null | undefined): string {
-  if (!fund || fund.status !== 'closed') return '';
+  if (!fund || !isClosedFund(fund)) return '';
   const date = String(fund.closedDate ?? '').trim();
   const renamedTo = String(fund.renamedTo ?? '').trim();
   if (renamedTo) return date ? `Now ${renamedTo} since ${date}` : `Now ${renamedTo}`;
-  return date ? `Closed ${date}` : 'Closed';
+  const word = fund.status === 'delisted' ? 'Delisted' : 'Closed';
+  return date ? `${word} ${date}` : word;
 }
 
-/** Fund Name text for the column filter and the search: the name plus the badge text, so `closed` finds the closed and renamed funds and `!closed` hides them. */
+/** Fund Name text for the column filter and the search: the name plus the badge text, so `closed` finds the closed, delisted and renamed funds and `!closed` hides them. */
 function fundNameText(name: unknown, fund: Record<string, unknown> | null | undefined): string {
   const closed = closedFundText(fund);
   const text = String(name ?? '');
   if (!closed) return text;
-  return fund?.renamedTo ? `${text} ${closed} closed` : `${text} ${closed}`;
+  return fund?.renamedTo || fund?.status === 'delisted' ? `${text} ${closed} closed` : `${text} ${closed}`;
 }
 
 /** Badge after the fund name: links the SEC filing or issuer notice of the closing (`closedSource`, https only). */
@@ -4252,7 +4273,9 @@ function closedBadgeHtml(fund: Record<string, unknown> | null | undefined): stri
   const renamedTo = String(fund.renamedTo ?? '').trim();
   const tip = renamedTo
     ? `The fund left this issuer and trades as ${renamedTo}: this row keeps its last published data`
-    : 'The fund is closed (liquidated): it keeps its last published data';
+    : fund.status === 'delisted'
+      ? 'The issuer marks the fund as delisted: it keeps its last published data'
+      : 'The fund is closed (liquidated): it keeps its last published data';
   if (/^https:\/\//i.test(source)) return ` <a class="closed-badge" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(`${tip}. Source: ${source}`)}">${escapeHtml(text)}</a>`;
   return ` <span class="closed-badge" title="${escapeHtml(tip)}">${escapeHtml(text)}</span>`;
 }
@@ -5665,7 +5688,10 @@ const hubI18n = createI18n({ storage: null });
 let scoringConfig: ScoringConfig | null = null; // node_modules/stocks/src/core/scoring/config.json as dist/scoring.json
 let etfMaps: EtfMaps = { method: {}, tax: {} }; // etf-method.json and etf-tax.json: only `verified` entries score (src/etf-criteria.ts)
 let classes: EtfClasses | null = null; // etf-classes.json and qdi.json compiled once; null until loaded (rows then have no classes)
-let scored: { version: number; universe: Universe; rows: ScreenerRow[]; result: ScoringResult | null } | null = null;
+// Closed funds take no part in the scores and the screens: `rows`, `universe` and `result` hold the open funds only.
+// ids[k] = store id of open fund k, openIndex[store id] = k, -1 for a closed fund
+type Scored = { version: number; universe: Universe; rows: ScreenerRow[]; result: ScoringResult | null; ids: number[]; openIndex: Int32Array };
+let scored: Scored | null = null;
 let whyCache: { version: number; texts: string[] } | null = null;
 
 /** A base preset the hub shows: it applies to ETFs and does not need the owner's list (Mine reads the Stocks feed) */
@@ -5673,12 +5699,16 @@ function etfPreset(p: Preset): boolean {
   return p.appliesTo.indexOf('etf') >= 0 && !p.conditions.some(c => c.metric === 'isMine');
 }
 
-/** The engine universe over the store rows (a result index is a store id), scored once per store version; fills the score columns */
+/** The engine universe over the open funds of the store (Scored maps its index to a store id), scored once per store version; fills the score columns */
 function scoredUniverse(): Universe | null {
   const s = store;
   if (!s) return null;
   if (scored && scored.version === s.version) return scored.universe;
-  const rows = s.raw.map((raw: any) => {
+  const ids: number[] = [];
+  const openIndex = new Int32Array(s.n).fill(-1);
+  s.raw.forEach((raw: any, id: number) => { if (!isClosedFund(raw)) { openIndex[id] = ids.length; ids.push(id); } });
+  const rows = ids.map(id => {
+    const raw = s.raw[id];
     const row = etfRow(raw, null, classes);
     Object.assign(row.metrics, criteriaMetrics(scoreFund(raw, classes, etfMaps))); // the buy criteria of the ETF (Stocks core scoreEtf)
     return row;
@@ -5691,7 +5721,8 @@ function scoredUniverse(): Universe | null {
       result = computeScoring(createUniverse(rows), config);
       universe = createUniverse(withScoreMetrics(rows, result));
       const r = result;
-      r.rows.forEach((row, i) => {
+      r.rows.forEach((row, k) => {
+        const i = ids[k];
         s.num.scoreEntry[i] = row.scores.entry === null ? NaN : row.scores.entry;
         s.num.scoreDividend[i] = row.scores.dividend === null ? NaN : row.scores.dividend;
         s.num.statusScore[i] = row.statusScore === null ? NaN : row.statusScore;
@@ -5701,8 +5732,18 @@ function scoredUniverse(): Universe | null {
       console.warn('Scoring failed:', error instanceof Error ? error.message : error);
     }
   }
-  scored = { version: s.version, universe: universe || createUniverse(rows), rows, result };
+  scored = { version: s.version, universe: universe || createUniverse(rows), rows, result, ids, openIndex };
   return scored.universe;
+}
+
+/** 1 for a store id that passes the chosen screener chips, null when none is chosen; a closed fund passes no choice, not even an excluded chip */
+function storeScreenMask(): Uint8Array | null {
+  scoredUniverse(); // `scored` of the store the mask is about
+  const mask = screener.screenMask();
+  if (!mask || !store || !scored) return null;
+  const out = new Uint8Array(store.n);
+  scored.ids.forEach((id, k) => { out[id] = mask[k]; });
+  return out;
 }
 
 /** Why of a row in English (archetype, status rule, notes), cached per store version */
@@ -5715,8 +5756,9 @@ function scoringWhy(id: number): string {
   if (!whyCache || whyCache.version !== s.version) whyCache = { version: s.version, texts: new Array(s.n) };
   const cache = whyCache;
   if (cache.texts[id] === undefined) {
-    const r = sc.result.rows[id];
-    cache.texts[id] = r && sc.rows[id] ? whyText(config, r, sc.rows[id], 'en') : '';
+    const k = sc.openIndex[id];
+    const r = sc.result.rows[k];
+    cache.texts[id] = r && sc.rows[k] ? whyText(config, r, sc.rows[k], 'en') : '';
   }
   return cache.texts[id];
 }
@@ -5757,7 +5799,7 @@ const screener = createScreenerUi({
   fetchJson: url => fetchJson(url),
   universe: () => scoredUniverse(),
   rowsVersion: () => (store ? store.version : 0),
-  rowCount: () => (store ? store.n : 0),
+  rowCount: () => scoredUniverse()?.rows.length ?? 0,
   snapshotResult: () => null, // no scores snapshot yet (stage H3): every preset is evaluated in the browser
   knownTickers: () => [],
   rerender: () => render(),
@@ -5773,10 +5815,10 @@ const screener = createScreenerUi({
 function screenerStatusParts(): string[] {
   if (!Object.keys(screener.scr.chips).length) return [];
   const mask = screener.screenMask();
-  if (!mask || !store) return [];
+  if (!mask) return [];
   let passed = 0;
   for (let i = 0; i < mask.length; i++) passed += mask[i];
-  return [`${passed.toLocaleString('en-US')} of ${store.n.toLocaleString('en-US')} ETFs pass`];
+  return [`${passed.toLocaleString('en-US')} of ${mask.length.toLocaleString('en-US')} open ETFs pass`];
 }
 
 /** Names of the chosen chips for the status line under the table ("Gold, not Volatile swings") */
