@@ -7,17 +7,17 @@
 // (package.json postbuild), reads both files of every brand in src/brands.json from their Pages and writes
 // dist/api/feeds/index.json, published at https://daggerok.github.io/ETFs/api/feeds/index.json with every hub deploy.
 // Stocks is not in the index: its file is always read by the viewer (one request, its universe would triple the index).
-// A brand whose file could not be read is listed in `missing`, so the reader still reads that brand. When no brand file
+// A failed read is repeated (scripts/fetch-feed.ts). A brand whose file still could not be read is listed in `missing`, so the reader still reads that brand. When no brand file
 // could be read at all no index is written: the reader then reads every brand, as before. Never fails the build.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fetchFeed } from './fetch-feed';
 
 export const FEED_FILES = [
   { file: 'ranges.json', doc: 'ranges' },
   { file: 'candles.json', doc: 'candles' },
 ] as const;
 const NAME = /^[A-Za-z0-9._-]+$/;
-const TIMEOUT_MS = 30000;
 
 export interface Brand { repo: string; slug: string }
 /** what was read of one brand: the symbols of each file, or null when that file failed */
@@ -84,12 +84,7 @@ async function readBrand(b: Brand): Promise<BrandFiles> {
   const out: BrandFiles = {};
   await Promise.all(FEED_FILES.map(async (f) => {
     const url = `https://daggerok.github.io/${b.repo}/api/${b.slug}/${f.file}`;
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-      out[f.file] = res.ok ? feedSymbols(await res.json(), f.doc) : null;
-    } catch {
-      out[f.file] = null;
-    }
+    out[f.file] = await fetchFeed(url, (json) => feedSymbols(json, f.doc));
     if (!out[f.file]) console.log(`feed-index: ${url} could not be read`);
   }));
   return out;

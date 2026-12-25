@@ -1,6 +1,6 @@
 # ETFs
 
-One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and compare funds of every brand at once, pick funds into a Watchlist and see which holdings repeat across them. Live: <https://daggerok.github.io/ETFs/>
+One searchable catalog of about 2,700 ETFs from 29 brands. Sort, screen and compare funds of every brand at once, pick funds into a Watchlist and see which holdings repeat across them. Live: <https://daggerok.github.io/ETFs/>
 
 <!-- toc -->
 <a id="toc"></a>
@@ -33,7 +33,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 **Catalog**
 - All ETFs of 29 brands in one table with the same columns as the brand apps
 - Sort by any column, unavailable values always last and shown as a dash
-- Source badge for returns (`NAV`, `mixed`, `derived`, `n/a`) and the Return As Of date
+- Source badge for returns (`NAV`, `market`, `mixed`, `derived`, `n/a`) and the Return As Of date
 - Yield Basis badge next to the yields, with the full label on hover
 - Expense ratio net, gross in the tooltip
 - Scores: Entry Score and Dividend Score as percentiles inside the fund category, with a Why column
@@ -61,7 +61,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 **Watchlist and detail tabs**
 - Funds of any brand in one Watchlist, kept in the browser
 - Holdings aggregated by security across the selected funds, with how many funds hold each; funds whose holdings did not load are named, with a Retry button
-- Closed funds keep their row with a `Closed` badge and a link to the notice; a fund that moved to another issuer shows its new ticker, e.g. `Now TBIT`
+- Closed funds keep their row with a `Closed` badge and a link to the notice; a fund that moved to another issuer shows its new ticker, e.g. `Now TBIT`. They get no scores and pass no screens
 - Overview, Holdings, History and Distributions tabs per fund
 
 **Export and tools**
@@ -88,7 +88,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 **Каталог**
 - Все ETF 29 брендов в одной таблице с теми же колонками, что в приложениях брендов
 - Сортировка по любой колонке, недоступные значения всегда в конце и показаны прочерком
-- Метка источника доходности (`NAV`, `mixed`, `derived`, `n/a`) и дата Return As Of
+- Метка источника доходности (`NAV`, `market`, `mixed`, `derived`, `n/a`) и дата Return As Of
 - Метка Yield Basis рядом с доходностями, полное название при наведении
 - Коэффициент расходов нетто, брутто в подсказке
 - Оценки: Entry Score и Dividend Score как процентили внутри категории фонда, колонка Why
@@ -116,7 +116,7 @@ One searchable catalog of about 2,500 ETFs from 29 brands. Sort, screen and comp
 **Watchlist и вкладки фонда**
 - Фонды любых брендов в одном Watchlist, хранится в браузере
 - Позиции складываются по бумаге по всем выбранным фондам, видно, сколько фондов её держат; фонды, чьи позиции не загрузились, названы, рядом кнопка Retry
-- Закрытые фонды остаются в списке с меткой `Closed` и ссылкой на уведомление; у фонда, который ушёл к другому эмитенту, метка показывает новый тикер, например `Now TBIT`
+- Закрытые фонды остаются в списке с меткой `Closed` и ссылкой на уведомление; у фонда, который ушёл к другому эмитенту, метка показывает новый тикер, например `Now TBIT`. Они не получают оценок и не проходят скрины
 - Вкладки Overview, Holdings, History и Distributions у каждого фонда
 
 **Экспорт и инструменты**

@@ -5,16 +5,17 @@
 // published at https://daggerok.github.io/ETFs/api/criteria/etfs.json with every hub deploy. Runs after the build (package.json
 // postbuild) like scripts/feed-index.ts and reads the brand feeds the same way, from their Pages: api/<slug>/index.json of every brand
 // of src/brands.json. The rows come from src/etf-criteria.ts (the Stocks core scoreEtf); the ETF maps and classes are the files of the
-// pinned stocks package. A brand whose feed could not be read is left out (listed in the log); when no feed could be read nothing is
+// pinned stocks package. A failed read is repeated (scripts/fetch-feed.ts); a brand whose feed
+// still could not be read is left out (listed in the log), closed funds are left out too; when no feed could be read nothing is
 // written. A file above the 2 MB budget fails the build, from 90% of it the build prints a warning.
 // `--local <dir>` reads <dir>/<repo>/api/<slug>/index.json instead (the workspace investments folder), for checks without the network
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { etfClasses } from 'stocks/src/core/screener/rows';
-import { buildEtfCriteria, etfCriteriaBudgetWarning, etfCriteriaText,type EtfMaps, type FeedFund } from '../src/etf-criteria';
+import { buildEtfCriteria, etfCriteriaBudgetWarning, etfCriteriaText, type EtfMaps, type FeedFund } from '../src/etf-criteria';
+import { fetchFeed } from './fetch-feed';
 
 const NAME = /^[A-Za-z0-9._-]+$/;
-const TIMEOUT_MS = 30000;
 const ROOT = join(__dirname, '..');
 const SCREENER = join(ROOT, 'node_modules', 'stocks', 'src', 'core', 'screener');
 const SCORING = join(ROOT, 'node_modules', 'stocks', 'src', 'core', 'scoring');
@@ -53,12 +54,13 @@ async function readBrand(b: Brand, local: string | null): Promise<BrandFeed | nu
   const url = `https://daggerok.github.io/${b.repo}/api/${b.slug}/index.json`;
   try {
     if (local) return parseBrandFeed(JSON.parse(readFileSync(join(local, b.repo, 'api', b.slug, 'index.json'), 'utf8')));
-    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    return res.ok ? parseBrandFeed(await res.json()) : null;
   } catch {
-    console.log(`criteria-etfs: ${local ?? url} could not be read`);
+    console.log(`criteria-etfs: ${b.repo} could not be read from ${local}`);
     return null;
   }
+  const feed = await fetchFeed(url, parseBrandFeed);
+  if (!feed) console.log(`criteria-etfs: ${url} could not be read`);
+  return feed;
 }
 
 async function main(): Promise<void> {
