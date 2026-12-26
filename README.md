@@ -10,14 +10,14 @@ One searchable catalog of about 2,700 ETFs from 29 brands. Sort, screen and comp
   - [Getting started](#getting-started)
   - [Developer notes](#developer-notes)
   - [Brands](#brands)
-  - [License](#license)
+  - [Disclaimer](#disclaimer)
 - [Оглавление](#russian)
   - [Как пользоваться](#kak-polzovatsya)
   - [Возможности](#vozmozhnosti)
   - [Запуск для разработки](#zapusk)
   - [Заметки для разработчика](#zametki-razrabotchika)
   - [Бренды](#brendy)
-  - [Лицензия](#licenziya)
+  - [Отказ от ответственности](#otkaz)
 
 ---
 
@@ -161,10 +161,8 @@ bun run build      # the static site into dist/
 
 [back to contents](#toc)
 
-<a id="license"></a>
-## License
-
-MIT, see [LICENSE](LICENSE)
+<a id="disclaimer"></a>
+## Disclaimer
 
 ETFs is an independent, unofficial tool; it is not affiliated with, endorsed by, or sponsored by any ETF issuer. It only combines the public static feeds of the sibling repositories, which are generated from the issuers' public pages and downloads, public SEC EDGAR filings and Yahoo Finance, for some tickers also from TradingView. Fund names, tickers and brand names are trademarks of their respective owners. Nothing here is investment advice
 
@@ -314,10 +312,8 @@ bun run build      # статичный сайт в dist/
 
 [к оглавлению](#toc)
 
-<a id="licenziya"></a>
-## Лицензия
-
-MIT, см. [LICENSE](LICENSE)
+<a id="otkaz"></a>
+## Отказ от ответственности
 
 ETFs это независимый неофициальный инструмент; он не связан ни с одним эмитентом ETF, не одобрен и не спонсируется ими. Он только объединяет публичные статичные данные соседних репозиториев, собранные с открытых страниц и файлов эмитентов, из открытых отчётов SEC EDGAR и Yahoo Finance, для некоторых тикеров ещё и из TradingView. Названия фондов, тикеры и названия брендов это товарные знаки их владельцев. Ничто здесь не является инвестиционной рекомендацией
 
