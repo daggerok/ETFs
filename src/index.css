@@ -532,7 +532,6 @@ textarea.ui-input{height:auto;padding:.5rem .75rem;line-height:1.4}
 #screener-panel .dd-act{height:auto;gap:normal;padding:.3rem .65rem;border-radius:9999px;font-size:.75rem;font-weight:500;line-height:1.125rem;transition:background-color .12s,border-color .12s}
 #screener-panel .dd-act:hover{background:var(--ui-hover-2);border-color:var(--ui-line-2)}
 @media (max-width:639px){#screener-panel .dd-act{padding:.45rem .75rem;font-size:.8125rem}}
-#screener-panel .scr-input{height:auto;padding:.2rem .4rem}
 
 /* ui-std guide: start (guide.css, owner 2026-12-04, pattern in-app-guide): the 📖 Guide is a .ui-modal of the spec (page gutters, fixed head with
    the title, the search and ✕, the body scrolls); 📖 sits in .am-root right before ☰, so .am-root lines its buttons up like the hub's 🔍 and ☰ */
