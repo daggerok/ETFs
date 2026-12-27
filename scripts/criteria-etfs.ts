@@ -8,10 +8,13 @@
 // pinned stocks package. A failed read is repeated (scripts/fetch-feed.ts); a brand whose feed
 // still could not be read is left out (listed in the log), closed funds are left out too; when no feed could be read nothing is
 // written. A file above the 2 MB budget fails the build, from 90% of it the build prints a warning.
+// The same run writes api/criteria/etf-profile.json: the strategy badges of the labelled funds (label file, tax map and qualified
+// dividend values of the pinned stocks package, buildEtfProfiles)
 // `--local <dir>` reads <dir>/<repo>/api/<slug>/index.json instead (the workspace investments folder), for checks without the network
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { etfClasses } from 'stocks/src/core/screener/rows';
+import { buildEtfProfiles, etfProfilesText, type EtfProfileFile } from 'stocks/src/core/scoring/buy-etf-profile';
 import { buildEtfCriteria, etfCriteriaBudgetWarning, etfCriteriaText, type EtfMaps, type FeedFund } from '../src/etf-criteria';
 import { fetchFeed } from './fetch-feed';
 
@@ -86,6 +89,11 @@ async function main(): Promise<void> {
   const text = etfCriteriaText(snapshot); // throws above the budget: the build fails
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'etfs.json'), text);
+  const qdi = readJson(join(SCREENER, 'qdi.json')) as { values?: Record<string, number> };
+  const profiles = buildEtfProfiles(readJson(join(SCORING, 'buy-etf-profile.json')) as EtfProfileFile, maps.tax, qdi.values ?? {}, feedAt);
+  const profilesText = etfProfilesText(profiles); // throws above the budget: the build fails
+  writeFileSync(join(dir, 'etf-profile.json'), profilesText);
+  console.log(`criteria-etfs: ${profiles.rows.length} labelled funds, ${profilesText.length} bytes -> ${dir}/etf-profile.json`);
   console.log(`criteria-etfs: ${snapshot.rows.length} funds of ${brands.length - missing.length} brands, missing ${missing.length ? missing.join(' ') : 'none'}, ${text.length} bytes -> ${dir}/etfs.json`);
   const warning = etfCriteriaBudgetWarning(new TextEncoder().encode(text).length);
   // `::warning::` makes GitHub Actions show the line on the run page

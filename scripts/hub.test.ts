@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFeedIndex, feedSymbols, indexText } from './feed-index';
+import { buildEtfProfiles, etfProfilesText } from 'stocks/src/core/scoring/buy-etf-profile';
 import { collectFunds, parseBrandFeed } from './criteria-etfs';
 import { fetchFeed } from './fetch-feed';
 import { brandWarningText, failedHoldingsText, staleFeedDays } from '../src/data-health';
@@ -270,6 +271,14 @@ describe('etf criteria file', () => {
     const snap = buildEtfCriteria(funds, null, { method: {}, tax: {} }, feedAt);
     snap.rows[0]![snap.fields.indexOf('brand')] = 'x'.repeat(ETF_CRITERIA_MAX_BYTES);
     expect(() => etfCriteriaText(snap)).toThrow('above the budget');
+  });
+
+  // accounts reads etf-profile.json by `fields` too
+  test('the profile file lists every labelled fund once with rows as wide as fields', () => {
+    const s = buildEtfProfiles({ DEMO: { category: 'BROAD_INDEX' }, '1111': { category: 'OPTIONS_INCOME' } }, {}, {}, '2026-12-02T00:00:00Z');
+    expect(s.rows.map((r) => r[0])).toEqual(['1111', 'DEMO']);
+    expect(s.rows.every((r) => r.length === s.fields.length)).toBe(true);
+    expect(JSON.parse(etfProfilesText(s)).enums.role.length).toBe(3);
   });
 });
 

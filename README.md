@@ -120,7 +120,7 @@ bun run build      # the static site into dist/
 - After a publish the data runs on GitHub leave those tickers alone for 60 minutes (`api/<slug>/tradingview.json`), then a run updates them from the brand's own sources again; a normal `update-data.sh` on your machine does not wait. More: [Values from TradingView](https://github.com/daggerok/investments#tradingview)
 - Returns come from different sources and dates: compare funds with the Source badge and Return As Of in view. Unavailable data is a dash and sorts last, never `0`
 - Scores and the screener panel come from the Stocks app: `package.json` pins `"stocks": "github:daggerok/Stocks#<commit>"`, nothing is copied. To bump it run `bun add "stocks@github:daggerok/Stocks#<commit>"`, then `bun install --frozen-lockfile` and `bun run build`
-- Published files: `brands.json` (the brand list, must equal `BRANDS` in `src/main.tsx`, read by the Stocks screener), `api/feeds/index.json` (symbol -> brand index, `scripts/feed-index.ts`) and `api/criteria/etfs.json` (ETF buy criteria, `scripts/criteria-etfs.ts`) are written by `postbuild` and published with the site
+- Published files: `brands.json` (the brand list, must equal `BRANDS` in `src/main.tsx`, read by the Stocks screener), `api/feeds/index.json` (symbol -> brand index, `scripts/feed-index.ts`), `api/criteria/etfs.json` (ETF buy criteria) and `api/criteria/etf-profile.json` (strategy badges of the labelled funds, both `scripts/criteria-etfs.ts`) are written by `postbuild` and published with the site
 
 [back to contents](#toc)
 
@@ -271,7 +271,7 @@ bun run build      # статичный сайт в dist/
 - После публикации запуски на GitHub 60 минут не трогают эти тикеры (`api/<slug>/tradingview.json`), потом запуск снова обновляет их из источников бренда; обычный `update-data.sh` на твоей машине этого не ждёт. Подробнее: [Значения из TradingView](https://github.com/daggerok/investments#tradingview-ru)
 - Доходности взяты из разных источников и на разные даты: сравнивая фонды, смотри на метку Source и дату Return As Of. Недоступное значение это прочерк, оно стоит в конце и никогда не равно `0`
 - Оценки и панель скринера взяты из приложения Stocks: `package.json` закрепляет `"stocks": "github:daggerok/Stocks#<commit>"`, ничего не копируется. Чтобы обновить версию, запусти `bun add "stocks@github:daggerok/Stocks#<commit>"`, потом `bun install --frozen-lockfile` и `bun run build`
-- Публикуемые файлы: `brands.json` (список брендов, должен совпадать с `BRANDS` в `src/main.tsx`, его читает скринер Stocks), `api/feeds/index.json` (индекс символ -> бренд, `scripts/feed-index.ts`) и `api/criteria/etfs.json` (критерии покупки ETF, `scripts/criteria-etfs.ts`) создаёт `postbuild`, они публикуются вместе с сайтом
+- Публикуемые файлы: `brands.json` (список брендов, должен совпадать с `BRANDS` в `src/main.tsx`, его читает скринер Stocks), `api/feeds/index.json` (индекс символ -> бренд, `scripts/feed-index.ts`), `api/criteria/etfs.json` (критерии покупки ETF) и `api/criteria/etf-profile.json` (значки стратегии размеченных фондов, оба из `scripts/criteria-etfs.ts`) создаёт `postbuild`, они публикуются вместе с сайтом
 
 [к оглавлению](#toc)
 
